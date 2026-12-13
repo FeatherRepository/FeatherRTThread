@@ -288,7 +288,53 @@ static int player_probe_mp3(const char *path, ft_player_track_t *track)
         return -RT_EIO;
     }
     {
-        int count = read(descriptor, buffer, FT_PLAYER_MP3_INPUT_SIZE);
+        uint8_t id3_header[10];
+        int count = read(descriptor, id3_header, sizeof(id3_header));
+        uint64_t audio_offset = 0U;
+
+        /* Skip an ID3v2 tag (which may carry a large embedded cover image)
+         * so the frame probe window starts at the first MPEG audio frame. */
+        if (count == (int)sizeof(id3_header) &&
+            id3_header[0] == 'I' && id3_header[1] == 'D' && id3_header[2] == '3' &&
+            id3_header[3] >= 2U && id3_header[3] <= 4U &&
+            (id3_header[6] & 0x80U) == 0U && (id3_header[7] & 0x80U) == 0U &&
+            (id3_header[8] & 0x80U) == 0U && (id3_header[9] & 0x80U) == 0U)
+        {
+            audio_offset = 10ULL +
+                (((uint64_t)id3_header[6] & 0x7FU) << 21U) +
+                (((uint64_t)id3_header[7] & 0x7FU) << 14U) +
+                (((uint64_t)id3_header[8] & 0x7FU) << 7U) +
+                ((uint64_t)id3_header[9] & 0x7FU);
+            if ((id3_header[3] == 4U) && (id3_header[5] & 0x10U) != 0U)
+                audio_offset += 10ULL;
+            if (audio_offset >= (uint64_t)status.st_size)
+            {
+                close(descriptor);
+                rt_free(buffer);
+                return -RT_EINVAL;
+            }
+            if (lseek(descriptor, (off_t)audio_offset, SEEK_SET) < 0)
+            {
+                close(descriptor);
+                rt_free(buffer);
+                return -RT_EIO;
+            }
+            track->file_bytes = (uint64_t)status.st_size - audio_offset;
+        }
+        else if (count < 0)
+        {
+            close(descriptor);
+            rt_free(buffer);
+            return -RT_EIO;
+        }
+        else if (lseek(descriptor, 0, SEEK_SET) < 0)
+        {
+            close(descriptor);
+            rt_free(buffer);
+            return -RT_EIO;
+        }
+
+        count = read(descriptor, buffer, FT_PLAYER_MP3_INPUT_SIZE);
         bytes = count > 0 ? (size_t)count : 0U;
     }
     for (offset = 0U; offset + 4U <= bytes; offset++)
@@ -312,13 +358,14 @@ static int player_probe_mp3(const char *path, ft_player_track_t *track)
         rate = sample_rates[rate_index];
         if (version == 2U) rate /= 2U;
         else if (version == 0U) rate /= 4U;
-        track->file_bytes = (uint64_t)status.st_size;
-        track->data_bytes = (uint32_t)status.st_size;
+        if (track->file_bytes == 0U)
+            track->file_bytes = (uint64_t)status.st_size;
+        track->data_bytes = (uint32_t)track->file_bytes;
         track->sample_rate = rate;
         track->sample_bits = 16U;
         track->channels = ((header >> 6U) & 3U) == 3U ? 1U : 2U;
         track->codec = FT_PLAYER_CODEC_MP3;
-        track->duration_ms = (uint32_t)((uint64_t)status.st_size * 8ULL /
+        track->duration_ms = (uint32_t)(track->file_bytes * 8ULL /
                                        bitrate);
         result = RT_EOK;
         break;
