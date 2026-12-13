@@ -42,6 +42,7 @@ $openocd = Join-Path $toolsRoot 'openocd.cmd'
 $openocdScripts = Join-Path $toolsRoot 'openocd\scripts'
 $openocdFlm = Join-Path $toolsRoot 'openocd\flm\infineon\pse8x6'
 $openocdGuard = Join-Path $toolsRoot 'openocd\feathertalk_prepare_cm33.tcl'
+$openocdProgram = Join-Path $toolsRoot 'openocd\feathertalk_program.tcl'
 $qspiConfigDir = Join-Path $projectsRoot 'libs\TARGET_APP_KIT_PSE84_EVAL_EPC2\config\GeneratedSource'
 
 if ($Programmer -eq 'PyOCD') {
@@ -76,7 +77,7 @@ if ($Programmer -eq 'Auto') {
     Write-Warning 'PyOCD PSE84/KitProg3 acquire and external SMIF programming are not safe on this setup; selecting Infineon OpenOCD.'
 }
 
-foreach ($required in @($openocd, $openocdScripts, $openocdFlm, $openocdGuard, $qspiConfigDir)) {
+foreach ($required in @($openocd, $openocdScripts, $openocdFlm, $openocdGuard, $openocdProgram, $qspiConfigDir)) {
     if (-not (Test-Path -LiteralPath $required)) {
         throw "Required programming resource is missing: $required"
     }
@@ -90,18 +91,19 @@ $openocdArgs = @(
     '-f', 'interface/kitprog3.cfg',
     '-f', 'target/infineon/pse84xgxs2.cfg',
     '-f', $openocdGuard,
+    '-f', $openocdProgram,
     '-c', "adapter serial $ProbeUid",
     '-c', 'transport select swd',
     '-c', "adapter speed $AdapterKHz",
+    # A board that already runs in DEVELOPMENT life cycle must not be acquired
+    # in Test Mode, otherwise KitProg3 aborts with "failed to acquire the
+    # device" even though SWD works fine.
+    '-c', 'kitprog3 acquire_config off',
     '-c', 'init',
-    # The generic `reset init` path re-runs Test-Mode acquisition and removes
-    # the SMIF banks when the board is already in normal DEVELOPMENT mode.
-    # PSE84's target-specific helper halts at the secure reset handler while
-    # preserving the board-generated external flash map.
-    '-c', 'feathertalk_prepare_cm33',
-    '-c', "flash write_image erase {$tclImage}",
-    '-c', "verify_image {$tclImage}",
-    '-c', 'feathertalk_restart_cm33_ns',
+    # feathertalk_program_image selects cat1d.cm33 as the current target, halts
+    # the CPU, erases the target sectors and then programs and verifies.
+    '-c', "feathertalk_program_image {$tclImage}",
+    '-c', 'feathertalk_restart',
     '-c', 'shutdown'
 )
 
