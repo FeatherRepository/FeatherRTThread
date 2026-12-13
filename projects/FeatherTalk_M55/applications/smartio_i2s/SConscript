@@ -1,0 +1,10 @@
+from building import *
+
+cwd = GetCurrentDir()
+src = Glob('*.c')
+
+group = DefineGroup('FeatherTalk Smart I/O I2S', src,
+                    depend=['FEATHERTALK_USING_SMARTIO_I2S', 'RT_USING_AUDIO'],
+                    CPPPATH=[cwd])
+
+Return('group')

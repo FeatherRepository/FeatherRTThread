@@ -4,13 +4,13 @@
  * Description:
  * System configuration
  * This file was automatically generated and should not be modified.
- * Configurator Backend 3.70.0
- * device-db 4.37.0.10260
- * mtb-dsl-pse8xxgp 1.5.0.1072
+ * Configurator Backend 3.90.0
+ * device-db 4.42.0.11594
+ * mtb-dsl-pse8xxgp 1.6.0.1310
  *
  *******************************************************************************
- * Copyright 2026 Cypress Semiconductor Corporation (an Infineon company) or
- * an affiliate of Cypress Semiconductor Corporation.
+ * Copyright 2026, Infineon Technologies AG, or an affiliate of Infineon
+ * Technologies AG. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -346,7 +346,7 @@ const cy_stc_mpc_unified_t unified_mpc_domains[] =
 #if defined(CY_DEVICE_FEATURE_SOME_MPC_ROT_LOCKED)
         .locked_rot_regions = M33S_mpc_locked_rot_regions,
         .locked_rot_region_count = sizeof(M33S_mpc_locked_rot_regions) / sizeof(cy_stc_mpc_regions_t),
-        .locked_rot_cfg = M33S_mpc_locked_rot_cfg,
+        .locked_rot_cfg = &M33S_mpc_locked_rot_cfg,
 #endif /* defined(CY_DEVICE_FEATURE_SOME_MPC_ROT_LOCKED) */
     },
     {
@@ -357,7 +357,7 @@ const cy_stc_mpc_unified_t unified_mpc_domains[] =
 #if defined(CY_DEVICE_FEATURE_SOME_MPC_ROT_LOCKED)
         .locked_rot_regions = M33_mpc_locked_rot_regions,
         .locked_rot_region_count = sizeof(M33_mpc_locked_rot_regions) / sizeof(cy_stc_mpc_regions_t),
-        .locked_rot_cfg = M33_mpc_locked_rot_cfg,
+        .locked_rot_cfg = &M33_mpc_locked_rot_cfg,
 #endif /* defined(CY_DEVICE_FEATURE_SOME_MPC_ROT_LOCKED) */
     },
     {
@@ -368,7 +368,7 @@ const cy_stc_mpc_unified_t unified_mpc_domains[] =
 #if defined(CY_DEVICE_FEATURE_SOME_MPC_ROT_LOCKED)
         .locked_rot_regions = M55_mpc_locked_rot_regions,
         .locked_rot_region_count = sizeof(M55_mpc_locked_rot_regions) / sizeof(cy_stc_mpc_regions_t),
-        .locked_rot_cfg = M55_mpc_locked_rot_cfg,
+        .locked_rot_cfg = &M55_mpc_locked_rot_cfg,
 #endif /* defined(CY_DEVICE_FEATURE_SOME_MPC_ROT_LOCKED) */
     },
     {
@@ -379,7 +379,7 @@ const cy_stc_mpc_unified_t unified_mpc_domains[] =
 #if defined(CY_DEVICE_FEATURE_SOME_MPC_ROT_LOCKED)
         .locked_rot_regions = M33NSC_mpc_locked_rot_regions,
         .locked_rot_region_count = sizeof(M33NSC_mpc_locked_rot_regions) / sizeof(cy_stc_mpc_regions_t),
-        .locked_rot_cfg = M33NSC_mpc_locked_rot_cfg,
+        .locked_rot_cfg = &M33NSC_mpc_locked_rot_cfg,
 #endif /* defined(CY_DEVICE_FEATURE_SOME_MPC_ROT_LOCKED) */
     },
     {
@@ -390,7 +390,7 @@ const cy_stc_mpc_unified_t unified_mpc_domains[] =
 #if defined(CY_DEVICE_FEATURE_SOME_MPC_ROT_LOCKED)
         .locked_rot_regions = M33_M55_mpc_locked_rot_regions,
         .locked_rot_region_count = sizeof(M33_M55_mpc_locked_rot_regions) / sizeof(cy_stc_mpc_regions_t),
-        .locked_rot_cfg = M33_M55_mpc_locked_rot_cfg,
+        .locked_rot_cfg = &M33_M55_mpc_locked_rot_cfg,
 #endif /* defined(CY_DEVICE_FEATURE_SOME_MPC_ROT_LOCKED) */
     },
 };
@@ -1305,7 +1305,7 @@ cy_rslt_t init_cycfg_mpc(void)
     
                 if (region->base != NULL)
                 {
-                    currentResult = _cycfg_mpc_init_regions_nonrot(region, &(domain->locked_rot_cfg));
+                    currentResult = _cycfg_mpc_init_regions_nonrot(region, domain->locked_rot_cfg);
                 }
     
                 if (CY_RSLT_SUCCESS != currentResult)

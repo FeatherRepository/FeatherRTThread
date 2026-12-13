@@ -5,13 +5,13 @@
  * Contains warnings and errors that occurred while generating code for the
  * design.
  * This file was automatically generated and should not be modified.
- * Configurator Backend 3.70.0
- * device-db 4.37.0.10260
- * mtb-dsl-pse8xxgp 1.5.0.1072
+ * Configurator Backend 3.90.0
+ * device-db 4.42.0.11594
+ * mtb-dsl-pse8xxgp 1.6.0.1310
  *
  *******************************************************************************
- * Copyright 2026 Cypress Semiconductor Corporation (an Infineon company) or
- * an affiliate of Cypress Semiconductor Corporation.
+ * Copyright 2026, Infineon Technologies AG, or an affiliate of Infineon
+ * Technologies AG. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -48,6 +48,9 @@ extern "C" {
 #error "Unexpected MPN; expected DEVICE:=PSE846GPS2DBZC4A, ADDITIONAL_DEVICES:=CYW55513IUBG. There may be an inconsistency between the *.modus file and the makefile target configuration device sets."
 #endif /* !defined(CYW55513IUBG) */
 #endif /* defined(CY_SUPPORTS_COMPLETE_DEVICE_VALIDATION) */
+
+#warning "(PSE846GPS2DBZC4A: P11[2]) The name 'CYBSP_BT_DEV_WAKE' for location 'P11[2]', is not unique."
+#warning "(PSE846GPS2DBZC4A: P11[3]) The name 'CYBSP_BT_DEV_WAKE' for location 'P11[3]', is not unique."
 
 #if defined(__cplusplus)
 }

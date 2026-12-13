@@ -4,13 +4,13 @@
  * Description:
  * Establishes all necessary connections between hardware elements.
  * This file was automatically generated and should not be modified.
- * Configurator Backend 3.70.0
- * device-db 4.37.0.10260
- * mtb-dsl-pse8xxgp 1.5.0.1072
+ * Configurator Backend 3.90.0
+ * device-db 4.42.0.11594
+ * mtb-dsl-pse8xxgp 1.6.0.1310
  *
  *******************************************************************************
- * Copyright 2026 Cypress Semiconductor Corporation (an Infineon company) or
- * an affiliate of Cypress Semiconductor Corporation.
+ * Copyright 2026, Infineon Technologies AG, or an affiliate of Infineon
+ * Technologies AG. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -57,6 +57,10 @@ extern "C" {
 #define ioss_0_port_10_pin_1_HSIOM P10_1_SCB4_UART_TX
 #define ioss_0_port_10_pin_2_HSIOM P10_2_SCB4_UART_CTS
 #define ioss_0_port_10_pin_3_HSIOM P10_3_SCB4_UART_RTS
+#define ioss_0_port_10_pin_5_HSIOM P10_5_TCPWM0_LINE_COMPL3
+#define ioss_0_port_11_pin_0_HSIOM P11_0_SCB6_SPI_CLK
+#define ioss_0_port_11_pin_1_HSIOM P11_1_SCB6_SPI_MOSI
+#define ioss_0_port_11_pin_3_HSIOM P11_3_SCB6_SPI_SELECT0
 #define ioss_0_port_12_pin_0_HSIOM P12_0_SDHC0_CLK_CARD
 #define ioss_0_port_12_pin_1_HSIOM P12_1_SDHC0_CARD_DAT_3TO00
 #define ioss_0_port_12_pin_2_HSIOM P12_2_SDHC0_CARD_DAT_3TO01

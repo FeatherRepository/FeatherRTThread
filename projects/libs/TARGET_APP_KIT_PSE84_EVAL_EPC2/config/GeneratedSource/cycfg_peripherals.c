@@ -4,13 +4,13 @@
  * Description:
  * Analog configuration
  * This file was automatically generated and should not be modified.
- * Configurator Backend 3.70.0
- * device-db 4.37.0.10260
- * mtb-dsl-pse8xxgp 1.5.0.1072
+ * Configurator Backend 3.90.0
+ * device-db 4.42.0.11594
+ * mtb-dsl-pse8xxgp 1.6.0.1310
  *
  *******************************************************************************
- * Copyright 2026 Cypress Semiconductor Corporation (an Infineon company) or
- * an affiliate of Cypress Semiconductor Corporation.
+ * Copyright 2026, Infineon Technologies AG, or an affiliate of Infineon
+ * Technologies AG. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -42,6 +42,7 @@
  }
 #define CYBSP_GENERAL_PURPOSE_TIMER_INPUT_DISABLED 0x7U
 #define emUSB_OS_Timer_INPUT_DISABLED 0x7U
+#define CYBSP_MCLK_TIMER_INPUT_DISABLED 0x7U
 #define tcpwm_0_group_0_cnt_5_INPUT_DISABLED 0x7U
 #define tcpwm_0_group_0_cnt_6_INPUT_DISABLED 0x7U
 #define tcpwm_0_group_1_cnt_6_INPUT_DISABLED 0x7U
@@ -807,6 +808,59 @@ const mtb_hal_uart_configurator_t CYBSP_DEBUG_UART_M33_hal_config =
 };
 #endif /* defined (COMPONENT_MTB_HAL) && (MTB_HAL_DRIVER_AVAILABLE_UART) */
 
+const cy_stc_scb_spi_config_t UNUSED_SCB_4_config =
+{
+    .spiMode = CY_SCB_SPI_MASTER,
+    .subMode = CY_SCB_SPI_MOTOROLA,
+    .sclkMode = CY_SCB_SPI_CPHA0_CPOL1,
+    .parity = CY_SCB_SPI_PARITY_NONE,
+    .dropOnParityError = false,
+    .oversample = 4,
+    .rxDataWidth = 16UL,
+    .txDataWidth = 16UL,
+    .enableMsbFirst = true,
+    .enableInputFilter = false,
+    .enableFreeRunSclk = false,
+    .enableMisoLateSample = true,
+    .enableTransferSeparation = false,
+    .ssPolarity = ((CY_SCB_SPI_ACTIVE_LOW << CY_SCB_SPI_SLAVE_SELECT0) | \
+                                         (CY_SCB_SPI_ACTIVE_LOW << CY_SCB_SPI_SLAVE_SELECT1) | \
+                                         (CY_SCB_SPI_ACTIVE_LOW << CY_SCB_SPI_SLAVE_SELECT2) | \
+                                         (CY_SCB_SPI_ACTIVE_LOW << CY_SCB_SPI_SLAVE_SELECT3)),
+    .ssSetupDelay = false,
+    .ssHoldDelay = false,
+    .ssInterFrameDelay = false,
+    .enableWakeFromSleep = false,
+    .rxFifoTriggerLevel = 31UL,
+    .rxFifoIntEnableMask = 0UL,
+    .txFifoTriggerLevel = 31UL,
+    .txFifoIntEnableMask = 0UL,
+    .masterSlaveIntEnableMask = 0UL,
+};
+
+#if defined (COMPONENT_MTB_HAL)
+const mtb_hal_peri_div_t UNUSED_SCB_4_clock_ref =
+{
+    .clk_dst = (en_clk_dst_t)PCLK_SCB6_CLOCK_SCB_EN,
+    .div_type = CY_SYSCLK_DIV_24_5_BIT,
+    .div_num = 0,
+};
+const mtb_hal_clock_t UNUSED_SCB_4_hal_clock =
+{
+    .clock_ref = &UNUSED_SCB_4_clock_ref,
+    .interface = &mtb_hal_clock_peri_interface,
+};
+#endif /* defined (COMPONENT_MTB_HAL) */
+
+#if defined (COMPONENT_MTB_HAL) && (MTB_HAL_DRIVER_AVAILABLE_SPI)
+const mtb_hal_spi_configurator_t UNUSED_SCB_4_hal_config =
+{
+    .base = UNUSED_SCB_4_HW,
+    .clock = &UNUSED_SCB_4_hal_clock,
+    .config = &UNUSED_SCB_4_config,
+};
+#endif /* defined (COMPONENT_MTB_HAL) && (MTB_HAL_DRIVER_AVAILABLE_SPI) */
+
 const cy_stc_scb_i2c_config_t CYBSP_I2C_7_config =
 {
     .i2cMode = CY_SCB_I2C_SLAVE,
@@ -1166,10 +1220,10 @@ const cy_stc_smif_config_t CYBSP_SMIF_CORE_0_XSPI_FLASH_config =
     .dll_divider_value = CY_SMIF_DLL_DIVIDE_BY_2,
     .rx_capture_mode = CY_SMIF_SEL_NORMAL_SPI,
     .mdl_tap = CY_SMIF_MDL_8_TAP_DELAY,
-    .device0_sdl_tap = CY_SMIF_SDL_8_TAP_DELAY,
-    .device1_sdl_tap = CY_SMIF_SDL_8_TAP_DELAY,
-    .device2_sdl_tap = CY_SMIF_SDL_8_TAP_DELAY,
-    .device3_sdl_tap = CY_SMIF_SDL_8_TAP_DELAY,
+    .device0_sdl_tap = CY_SMIF_SDL_1_TAP_DELAY,
+    .device1_sdl_tap = CY_SMIF_SDL_1_TAP_DELAY,
+    .device2_sdl_tap = CY_SMIF_SDL_1_TAP_DELAY,
+    .device3_sdl_tap = CY_SMIF_SDL_1_TAP_DELAY,
     .tx_sdr_extra = CY_SMIF_TX_TWO_PERIOD_AHEAD,
 };
 
@@ -1192,7 +1246,7 @@ const mtb_hal_memoryspi_configurator_t CYBSP_SMIF_CORE_0_XSPI_FLASH_hal_config =
     .clock = &CYBSP_SMIF_CORE_0_XSPI_FLASH_hal_clock,
     .config = &CYBSP_SMIF_CORE_0_XSPI_FLASH_config,
     .csel = {false, true, false, false},
-    .irqs = CYBSP_SMIF_CORE_0_XSPI_FLASH_MEMORY_MODE_ALIGMENT_ERROR << 5 | CYBSP_SMIF_CORE_0_XSPI_FLASH_RX_DATA_FIFO_UNDERFLOW << 4 | CYBSP_SMIF_CORE_0_XSPI_FLASH_TX_COMMAND_FIFO_OVERFLOW << 3 | CYBSP_SMIF_CORE_0_XSPI_FLASH_TX_DATA_FIFO_OVERFLOW << 2 | (uint8_t)(CYBSP_SMIF_CORE_0_XSPI_FLASH_RX_FIFO_TRIGGER_LEVEL != 0) << 1 | (uint8_t)(CYBSP_SMIF_CORE_0_XSPI_FLASH_TX_FIFO_TRIGGER_LEVEL != 0) << 0,
+    .irqs = CYBSP_SMIF_CORE_0_XSPI_FLASH_MEMORY_MODE_ALIGNMENT_ERROR << 5 | CYBSP_SMIF_CORE_0_XSPI_FLASH_RX_DATA_FIFO_UNDERFLOW << 4 | CYBSP_SMIF_CORE_0_XSPI_FLASH_TX_COMMAND_FIFO_OVERFLOW << 3 | CYBSP_SMIF_CORE_0_XSPI_FLASH_TX_DATA_FIFO_OVERFLOW << 2 | (uint8_t)(CYBSP_SMIF_CORE_0_XSPI_FLASH_RX_FIFO_TRIGGER_LEVEL != 0) << 1 | (uint8_t)(CYBSP_SMIF_CORE_0_XSPI_FLASH_TX_FIFO_TRIGGER_LEVEL != 0) << 0,
     .dmas = CYBSP_SMIF_CORE_0_XSPI_FLASH_RX_DMA_TRIGGER_OUT_USED << 1 | CYBSP_SMIF_CORE_0_XSPI_FLASH_TX_DMA_TRIGGER_OUT_USED << 0,
 };
 #endif /* defined (COMPONENT_MTB_HAL) && (MTB_HAL_DRIVER_AVAILABLE_MEMORYSPI) */
@@ -1207,10 +1261,10 @@ const cy_stc_smif_config_t CYBSP_SMIF_CORE_1_PSRAM_config =
     .dll_divider_value = CY_SMIF_DLL_DIVIDE_BY_2,
     .rx_capture_mode = CY_SMIF_SEL_NORMAL_SPI,
     .mdl_tap = CY_SMIF_MDL_8_TAP_DELAY,
-    .device0_sdl_tap = CY_SMIF_SDL_8_TAP_DELAY,
-    .device1_sdl_tap = CY_SMIF_SDL_8_TAP_DELAY,
-    .device2_sdl_tap = CY_SMIF_SDL_8_TAP_DELAY,
-    .device3_sdl_tap = CY_SMIF_SDL_8_TAP_DELAY,
+    .device0_sdl_tap = CY_SMIF_SDL_1_TAP_DELAY,
+    .device1_sdl_tap = CY_SMIF_SDL_1_TAP_DELAY,
+    .device2_sdl_tap = CY_SMIF_SDL_1_TAP_DELAY,
+    .device3_sdl_tap = CY_SMIF_SDL_1_TAP_DELAY,
     .tx_sdr_extra = CY_SMIF_TX_TWO_PERIOD_AHEAD,
 };
 
@@ -1233,7 +1287,7 @@ const mtb_hal_memoryspi_configurator_t CYBSP_SMIF_CORE_1_PSRAM_hal_config =
     .clock = &CYBSP_SMIF_CORE_1_PSRAM_hal_clock,
     .config = &CYBSP_SMIF_CORE_1_PSRAM_config,
     .csel = {false, false, true, false},
-    .irqs = CYBSP_SMIF_CORE_1_PSRAM_MEMORY_MODE_ALIGMENT_ERROR << 5 | CYBSP_SMIF_CORE_1_PSRAM_RX_DATA_FIFO_UNDERFLOW << 4 | CYBSP_SMIF_CORE_1_PSRAM_TX_COMMAND_FIFO_OVERFLOW << 3 | CYBSP_SMIF_CORE_1_PSRAM_TX_DATA_FIFO_OVERFLOW << 2 | (uint8_t)(CYBSP_SMIF_CORE_1_PSRAM_RX_FIFO_TRIGGER_LEVEL != 0) << 1 | (uint8_t)(CYBSP_SMIF_CORE_1_PSRAM_TX_FIFO_TRIGGER_LEVEL != 0) << 0,
+    .irqs = CYBSP_SMIF_CORE_1_PSRAM_MEMORY_MODE_ALIGNMENT_ERROR << 5 | CYBSP_SMIF_CORE_1_PSRAM_RX_DATA_FIFO_UNDERFLOW << 4 | CYBSP_SMIF_CORE_1_PSRAM_TX_COMMAND_FIFO_OVERFLOW << 3 | CYBSP_SMIF_CORE_1_PSRAM_TX_DATA_FIFO_OVERFLOW << 2 | (uint8_t)(CYBSP_SMIF_CORE_1_PSRAM_RX_FIFO_TRIGGER_LEVEL != 0) << 1 | (uint8_t)(CYBSP_SMIF_CORE_1_PSRAM_TX_FIFO_TRIGGER_LEVEL != 0) << 0,
     .dmas = CYBSP_SMIF_CORE_1_PSRAM_RX_DMA_TRIGGER_OUT_USED << 1 | CYBSP_SMIF_CORE_1_PSRAM_TX_DMA_TRIGGER_OUT_USED << 0,
 };
 #endif /* defined (COMPONENT_MTB_HAL) && (MTB_HAL_DRIVER_AVAILABLE_MEMORYSPI) */
@@ -1250,6 +1304,10 @@ const cy_stc_mcwdt_config_t CYBSP_CM33_LPTIMER_0_config =
     .c1ClearOnMatch = false,
     .c0c1Cascade = true,
     .c1c2Cascade = false,
+    .c0c1carryoutconfig = false,
+    .c0c1matchconfig = false,
+    .c1c2carryoutconfig = false,
+    .c1c2matchconfig = false,
     .c0LowerLimitMode = CY_MCWDT_LOWER_LIMIT_MODE_NOTHING,
     .c0LowerLimit = 0U,
     .c1LowerLimitMode = CY_MCWDT_LOWER_LIMIT_MODE_NOTHING,
@@ -1276,6 +1334,10 @@ const cy_stc_mcwdt_config_t CYBSP_CM55_LPTIMER_1_config =
     .c1ClearOnMatch = false,
     .c0c1Cascade = true,
     .c1c2Cascade = false,
+    .c0c1carryoutconfig = false,
+    .c0c1matchconfig = false,
+    .c1c2carryoutconfig = false,
+    .c1c2matchconfig = false,
     .c0LowerLimitMode = CY_MCWDT_LOWER_LIMIT_MODE_NOTHING,
     .c0LowerLimit = 0U,
     .c1LowerLimitMode = CY_MCWDT_LOWER_LIMIT_MODE_NOTHING,
@@ -1444,6 +1506,97 @@ mtb_hal_timer_configurator_t emUSB_OS_Timer_hal_config =
     .tcpwm_cntnum = 1U,
 };
 #endif /* defined (COMPONENT_MTB_HAL) && (MTB_HAL_DRIVER_AVAILABLE_TIMER) */
+
+const cy_stc_tcpwm_pwm_config_t CYBSP_MCLK_TIMER_config =
+{
+    .pwmMode = CY_TCPWM_PWM_MODE_PWM,
+    .clockPrescaler = CY_TCPWM_PWM_PRESCALER_DIVBY_1,
+    .pwmAlignment = CY_TCPWM_PWM_LEFT_ALIGN,
+    .deadTimeClocks = 0,
+    .runMode = CY_TCPWM_PWM_CONTINUOUS,
+    .period0 = 1,
+    .period1 = 32768,
+    .enablePeriodSwap = false,
+    .compare0 = 1,
+    .compare1 = 16384,
+    .enableCompareSwap = false,
+    .interruptSources = (CY_TCPWM_INT_ON_TC & 0U) | (CY_TCPWM_INT_ON_CC0 & 0U) | (CY_TCPWM_INT_ON_CC1 & 0U),
+    .invertPWMOut = CY_TCPWM_PWM_INVERT_DISABLE,
+    .invertPWMOutN = CY_TCPWM_PWM_INVERT_ENABLE,
+    .killMode = CY_TCPWM_PWM_STOP_ON_KILL,
+    .swapInputMode = CYBSP_MCLK_TIMER_INPUT_DISABLED & 0x3U,
+    .swapInput = CY_TCPWM_INPUT_0,
+    .reloadInputMode = CYBSP_MCLK_TIMER_INPUT_DISABLED & 0x3U,
+    .reloadInput = CY_TCPWM_INPUT_0,
+    .startInputMode = CYBSP_MCLK_TIMER_INPUT_DISABLED & 0x3U,
+    .startInput = CY_TCPWM_INPUT_0,
+    .killInputMode = CYBSP_MCLK_TIMER_INPUT_DISABLED & 0x3U,
+    .killInput = CY_TCPWM_INPUT_0,
+    .countInputMode = CYBSP_MCLK_TIMER_INPUT_DISABLED & 0x3U,
+    .countInput = CY_TCPWM_INPUT_1,
+    .swapOverflowUnderflow = false,
+    .immediateKill = false,
+    .tapsEnabled = 45,
+    .compare2 = CY_TCPWM_GRP_CNT_CC0_DEFAULT,
+    .compare3 = CY_TCPWM_GRP_CNT_CC0_BUFF_DEFAULT,
+    .enableCompare1Swap = false,
+    .compare0MatchUp = true,
+    .compare0MatchDown = false,
+    .compare1MatchUp = true,
+    .compare1MatchDown = false,
+    .kill1InputMode = CYBSP_MCLK_TIMER_INPUT_DISABLED & 0x3U,
+    .kill1Input = CY_TCPWM_INPUT_0,
+    .pwmOnDisable = CY_TCPWM_PWM_OUTPUT_HIGHZ,
+    .trigger0Event = CY_TCPWM_CNT_TRIGGER_ON_DISABLED,
+    .trigger1Event = CY_TCPWM_CNT_TRIGGER_ON_DISABLED,
+    .reloadLineSelect = false,
+    .line_out_sel = CY_TCPWM_OUTPUT_PWM_SIGNAL,
+    .linecompl_out_sel = CY_TCPWM_OUTPUT_INVERTED_PWM_SIGNAL,
+    .line_out_sel_buff = CY_TCPWM_OUTPUT_PWM_SIGNAL,
+    .linecompl_out_sel_buff = CY_TCPWM_OUTPUT_INVERTED_PWM_SIGNAL,
+    .deadTimeClocks_linecompl_out = 0,
+#if defined (CY_IP_MXS40TCPWM)
+    .hrpwm_enable = false,
+    .hrpwm_input_freq = CY_TCPWM_HRPWM_FREQ_80MHZ_OR_100MHZ,
+    .kill_line_polarity = CY_TCPWM_LINEOUT_AND_LINECMPOUT_IS_LOW,
+    .deadTimeClocksBuff = 0,
+    .deadTimeClocksBuff_linecompl_out = 0,
+    .buffer_swap_enable = false,
+    .glitch_filter_enable = false,
+    .gf_depth = CY_GLITCH_FILTER_DEPTH_SUPPORT_VALUE_0,
+    .dithering_mode = CY_TCPWM_DITHERING_DISABLE,
+    .period_dithering_value = 128,
+    .duty_dithering_value = 128,
+    .limiter = CY_TCPWM_DITHERING_LIMITER_7,
+    .pwm_tc_sync_kill_dt = false,
+    .pwm_sync_kill_dt = false,
+#endif /* defined (CY_IP_MXS40TCPWM) */
+};
+
+#if defined (COMPONENT_MTB_HAL)
+const mtb_hal_peri_div_t CYBSP_MCLK_TIMER_clock_ref =
+{
+    .clk_dst = (en_clk_dst_t)PCLK_TCPWM0_CLOCK_COUNTER_EN3,
+    .div_type = CY_SYSCLK_DIV_24_5_BIT,
+    .div_num = 0,
+};
+const mtb_hal_clock_t CYBSP_MCLK_TIMER_hal_clock =
+{
+    .clock_ref = &CYBSP_MCLK_TIMER_clock_ref,
+    .interface = &mtb_hal_clock_peri_interface,
+};
+#endif /* defined (COMPONENT_MTB_HAL) */
+
+#if defined (COMPONENT_MTB_HAL) && (MTB_HAL_DRIVER_AVAILABLE_PWM)
+const mtb_hal_pwm_configurator_t CYBSP_MCLK_TIMER_hal_config =
+{
+    .base = CYBSP_MCLK_TIMER_HW,
+    .clock = &CYBSP_MCLK_TIMER_hal_clock,
+    .group = 0UL,
+    .cntnum = 3UL,
+    .max_count = 1,
+};
+#endif /* defined (COMPONENT_MTB_HAL) && (MTB_HAL_DRIVER_AVAILABLE_PWM) */
 
 const cy_stc_tcpwm_pwm_config_t tcpwm_0_group_0_cnt_5_config =
 {
@@ -1930,6 +2083,8 @@ void init_cycfg_peripherals(void)
     Cy_SysClk_PeriPclkAssignDivider(PCLK_SCB4_CLOCK_SCB_EN, CY_SYSCLK_DIV_16_5_BIT, 0U);
     Cy_SysClk_PeriGroupSlaveInit(CY_MMIO_SCB5_PERI_NR, CY_MMIO_SCB5_GROUP_NR, CY_MMIO_SCB5_SLAVE_NR, CY_MMIO_SCB5_CLK_HF_NR);
     Cy_SysClk_PeriPclkAssignDivider(PCLK_SCB5_CLOCK_SCB_EN, CY_SYSCLK_DIV_8_BIT, 0U);
+    Cy_SysClk_PeriGroupSlaveInit(CY_MMIO_SCB6_PERI_NR, CY_MMIO_SCB6_GROUP_NR, CY_MMIO_SCB6_SLAVE_NR, CY_MMIO_SCB6_CLK_HF_NR);
+    Cy_SysClk_PeriPclkAssignDivider(PCLK_SCB6_CLOCK_SCB_EN, CY_SYSCLK_DIV_24_5_BIT, 0U);
     Cy_SysClk_PeriGroupSlaveInit(CY_MMIO_SCB7_PERI_NR, CY_MMIO_SCB7_GROUP_NR, CY_MMIO_SCB7_SLAVE_NR, CY_MMIO_SCB7_CLK_HF_NR);
     Cy_SysClk_PeriPclkAssignDivider(PCLK_SCB7_CLOCK_SCB_EN, CY_SYSCLK_DIV_8_BIT, 3U);
     Cy_SysClk_PeriGroupSlaveInit(CY_MMIO_SCB9_PERI_NR, CY_MMIO_SCB9_GROUP_NR, CY_MMIO_SCB9_SLAVE_NR, CY_MMIO_SCB9_CLK_HF_NR);
@@ -1961,6 +2116,10 @@ void init_cycfg_peripherals(void)
     Cy_SysClk_PeriGroupSlaveInit(CY_MMIO_TCPWM0_PERI_NR, CY_MMIO_TCPWM0_GROUP_NR, CY_MMIO_TCPWM0_SLAVE_NR, CY_MMIO_TCPWM0_CLK_HF_NR);
 #endif /* defined (CY_DEVICE_CONFIGURATOR_IP_ENABLE_FEATURE) */
     Cy_SysClk_PeriphAssignDivider(PCLK_TCPWM0_CLOCK_COUNTER_EN1, CY_SYSCLK_DIV_8_BIT, 2U);
+#if defined (CY_DEVICE_CONFIGURATOR_IP_ENABLE_FEATURE)
+    Cy_SysClk_PeriGroupSlaveInit(CY_MMIO_TCPWM0_PERI_NR, CY_MMIO_TCPWM0_GROUP_NR, CY_MMIO_TCPWM0_SLAVE_NR, CY_MMIO_TCPWM0_CLK_HF_NR);
+#endif /* defined (CY_DEVICE_CONFIGURATOR_IP_ENABLE_FEATURE) */
+    Cy_SysClk_PeriphAssignDivider(PCLK_TCPWM0_CLOCK_COUNTER_EN3, CY_SYSCLK_DIV_24_5_BIT, 0U);
 #if defined (CY_DEVICE_CONFIGURATOR_IP_ENABLE_FEATURE)
     Cy_SysClk_PeriGroupSlaveInit(CY_MMIO_TCPWM0_PERI_NR, CY_MMIO_TCPWM0_GROUP_NR, CY_MMIO_TCPWM0_SLAVE_NR, CY_MMIO_TCPWM0_CLK_HF_NR);
 #endif /* defined (CY_DEVICE_CONFIGURATOR_IP_ENABLE_FEATURE) */

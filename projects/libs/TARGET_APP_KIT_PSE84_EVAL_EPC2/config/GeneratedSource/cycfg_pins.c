@@ -4,13 +4,13 @@
  * Description:
  * Pin configuration
  * This file was automatically generated and should not be modified.
- * Configurator Backend 3.70.0
- * device-db 4.37.0.10260
- * mtb-dsl-pse8xxgp 1.5.0.1072
+ * Configurator Backend 3.90.0
+ * device-db 4.42.0.11594
+ * mtb-dsl-pse8xxgp 1.6.0.1310
  *
  *******************************************************************************
- * Copyright 2026 Cypress Semiconductor Corporation (an Infineon company) or
- * an affiliate of Cypress Semiconductor Corporation.
+ * Copyright 2026, Infineon Technologies AG, or an affiliate of Infineon
+ * Technologies AG. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -730,6 +730,24 @@ const cy_stc_gpio_pin_config_t CYBSP_BT_HOST_WAKE_config =
     .pullUpRes = CY_GPIO_PULLUP_RES_DISABLE,
     .nonSec = 1,
 };
+const cy_stc_gpio_pin_config_t CYBSP_ARD_D6_config =
+{
+    .outVal = 0,
+    .driveMode = CY_GPIO_DM_STRONG_IN_OFF,
+    .hsiom = CYBSP_ARD_D6_HSIOM,
+    .intEdge = CY_GPIO_INTR_DISABLE,
+    .intMask = 0UL,
+    .vtrip = CY_GPIO_VTRIP_CMOS,
+    .slewRate = CY_GPIO_SLEW_FAST,
+    .driveSel = CY_GPIO_DRIVE_1_2,
+    .vregEn = 0UL,
+    .ibufMode = 0UL,
+    .vtripSel = 0UL,
+    .vrefSel = 0UL,
+    .vohSel = 0UL,
+    .pullUpRes = CY_GPIO_PULLUP_RES_DISABLE,
+    .nonSec = 1,
+};
 const cy_stc_gpio_pin_config_t CYBSP_BT_DEVICE_WAKE_config =
 {
     .outVal = 0,
@@ -766,11 +784,29 @@ const cy_stc_gpio_pin_config_t CYBSP_BT_POWER_config =
     .pullUpRes = CY_GPIO_PULLUP_RES_DISABLE,
     .nonSec = 1,
 };
-const cy_stc_gpio_pin_config_t CYBSP_SMART_IO_OUTPUT_config =
+const cy_stc_gpio_pin_config_t CYBSP_ARD_D7_config =
 {
     .outVal = 1,
     .driveMode = CY_GPIO_DM_STRONG_IN_OFF,
-    .hsiom = CYBSP_SMART_IO_OUTPUT_HSIOM,
+    .hsiom = CYBSP_ARD_D7_HSIOM,
+    .intEdge = CY_GPIO_INTR_DISABLE,
+    .intMask = 0UL,
+    .vtrip = CY_GPIO_VTRIP_CMOS,
+    .slewRate = CY_GPIO_SLEW_FAST,
+    .driveSel = CY_GPIO_DRIVE_1_2,
+    .vregEn = 0UL,
+    .ibufMode = 0UL,
+    .vtripSel = 0UL,
+    .vrefSel = 0UL,
+    .vohSel = 0UL,
+    .pullUpRes = CY_GPIO_PULLUP_RES_DISABLE,
+    .nonSec = 1,
+};
+const cy_stc_gpio_pin_config_t CYBSP_BT_DEV_WAKE_config =
+{
+    .outVal = 1,
+    .driveMode = CY_GPIO_DM_STRONG_IN_OFF,
+    .hsiom = CYBSP_BT_DEV_WAKE_HSIOM,
     .intEdge = CY_GPIO_INTR_DISABLE,
     .intMask = 0UL,
     .vtrip = CY_GPIO_VTRIP_CMOS,
@@ -802,6 +838,24 @@ const cy_stc_gpio_pin_config_t CYBSP_WIFI_HOST_WAKE_config =
     .pullUpRes = CY_GPIO_PULLUP_RES_DISABLE,
     .nonSec = 1,
 };
+const cy_stc_gpio_pin_config_t CYBSP_ARD_D5_config =
+{
+    .outVal = 1,
+    .driveMode = CY_GPIO_DM_STRONG_IN_OFF,
+    .hsiom = CYBSP_ARD_D5_HSIOM,
+    .intEdge = CY_GPIO_INTR_DISABLE,
+    .intMask = 0UL,
+    .vtrip = CY_GPIO_VTRIP_CMOS,
+    .slewRate = CY_GPIO_SLEW_FAST,
+    .driveSel = CY_GPIO_DRIVE_1_2,
+    .vregEn = 0UL,
+    .ibufMode = 0UL,
+    .vtripSel = 0UL,
+    .vrefSel = 0UL,
+    .vohSel = 0UL,
+    .pullUpRes = CY_GPIO_PULLUP_RES_DISABLE,
+    .nonSec = 1,
+};
 const cy_stc_gpio_pin_config_t CYBSP_WIFI_WL_REG_ON_config =
 {
     .outVal = 1,
@@ -819,6 +873,92 @@ const cy_stc_gpio_pin_config_t CYBSP_WIFI_WL_REG_ON_config =
     .vohSel = 0UL,
     .pullUpRes = CY_GPIO_PULLUP_RES_DISABLE,
     .nonSec = 1,
+};
+const cy_stc_gpio_pin_config_t CYBSP_ARD_D4_config =
+{
+    .outVal = 1,
+    .driveMode = CY_GPIO_DM_STRONG_IN_OFF,
+    .hsiom = CYBSP_ARD_D4_HSIOM,
+    .intEdge = CY_GPIO_INTR_DISABLE,
+    .intMask = 0UL,
+    .vtrip = CY_GPIO_VTRIP_CMOS,
+    .slewRate = CY_GPIO_SLEW_FAST,
+    .driveSel = CY_GPIO_DRIVE_1_2,
+    .vregEn = 0UL,
+    .ibufMode = 0UL,
+    .vtripSel = 0UL,
+    .vrefSel = 0UL,
+    .vohSel = 0UL,
+    .pullUpRes = CY_GPIO_PULLUP_RES_DISABLE,
+    .nonSec = 1,
+};
+const cy_stc_smartio_lutcfg_t CYBSP_SMART_IO_11_lutCfg0 =
+{
+    .tr0 = CY_SMARTIO_LUTTR_CHIP0,
+    .tr1 = CY_SMARTIO_LUTTR_CHIP0,
+    .tr2 = CY_SMARTIO_LUTTR_CHIP0,
+    .opcode = CY_SMARTIO_LUTOPC_GATED_OUT,
+    .lutMap = 128,
+};
+const cy_stc_smartio_lutcfg_t CYBSP_SMART_IO_11_lutCfg1 =
+{
+    .tr0 = CY_SMARTIO_LUTTR_CHIP1,
+    .tr1 = CY_SMARTIO_LUTTR_CHIP1,
+    .tr2 = CY_SMARTIO_LUTTR_CHIP1,
+    .opcode = CY_SMARTIO_LUTOPC_COMB,
+    .lutMap = 128,
+};
+const cy_stc_smartio_lutcfg_t CYBSP_SMART_IO_11_lutCfg2 =
+{
+    .tr0 = CY_SMARTIO_LUTTR_CHIP3,
+    .tr1 = CY_SMARTIO_LUTTR_CHIP3,
+    .tr2 = CY_SMARTIO_LUTTR_CHIP3,
+    .opcode = CY_SMARTIO_LUTOPC_COMB,
+    .lutMap = 128,
+};
+const cy_stc_smartio_lutcfg_t CYBSP_SMART_IO_11_lutCfg3 =
+{
+    .tr0 = CY_SMARTIO_LUTTR_DU_OUT,
+    .tr1 = CY_SMARTIO_LUTTR_LUT3_OUT,
+    .tr2 = CY_SMARTIO_LUTTR_LUT3_OUT,
+    .opcode = CY_SMARTIO_LUTOPC_GATED_OUT,
+    .lutMap = 90,
+};
+const cy_stc_smartio_lutcfg_t CYBSP_SMART_IO_11_lutCfg5 =
+{
+    .tr0 = CY_SMARTIO_LUTTR_LUT5_OUT,
+    .tr1 = CY_SMARTIO_LUTTR_LUT0_OUT,
+    .tr2 = CY_SMARTIO_LUTTR_LUT0_OUT,
+    .opcode = CY_SMARTIO_LUTOPC_COMB,
+    .lutMap = 192,
+};
+const cy_stc_smartio_ducfg_t CYBSP_SMART_IO_11_duCfg =
+{
+    .tr0 = CY_SMARTIO_DUTR_LUT2_OUT,
+    .tr1 = CY_SMARTIO_DUTR_LUT0_OUT,
+    .tr2 = CY_SMARTIO_DUTR_DU_OUT,
+    .data0 = CY_SMARTIO_DUDATA_ZERO,
+    .data1 = CY_SMARTIO_DUDATA_DATAREG,
+    .opcode = CY_SMARTIO_DUOPC_INCR_WRAP,
+    .size = CY_SMARTIO_DUSIZE_8,
+    .dataReg = 63,
+};
+const cy_stc_smartio_config_t CYBSP_SMART_IO_11_config =
+{
+    .clkSrc = CY_SMARTIO_CLK_DIVACT,
+    .bypassMask = 0u|0u|CY_SMARTIO_CHANNEL2|0u|CY_SMARTIO_CHANNEL4|0u|CY_SMARTIO_CHANNEL6|CY_SMARTIO_CHANNEL7,
+    .ioSyncEn = 0u|0u|0u|0u|0u|0u|0u|0u,
+    .chipSyncEn = 0u|0u|0u|0u|0u|0u|0u|0u,
+    .lutCfg0 = &CYBSP_SMART_IO_11_lutCfg0,
+    .lutCfg1 = &CYBSP_SMART_IO_11_lutCfg1,
+    .lutCfg2 = &CYBSP_SMART_IO_11_lutCfg2,
+    .lutCfg3 = &CYBSP_SMART_IO_11_lutCfg3,
+    .lutCfg4 = NULL,
+    .lutCfg5 = &CYBSP_SMART_IO_11_lutCfg5,
+    .lutCfg6 = NULL,
+    .lutCfg7 = NULL,
+    .duCfg = &CYBSP_SMART_IO_11_duCfg,
+    .hldOvr = false,
 };
 const cy_stc_gpio_pin_config_t CYBSP_WIFI_SDIO_CLK_config =
 {
@@ -1438,11 +1578,17 @@ void init_cycfg_pins(void)
     Cy_GPIO_Pin_Init(CYBSP_BT_UART_CTS_PORT, CYBSP_BT_UART_CTS_PIN, &CYBSP_BT_UART_CTS_config);
     Cy_GPIO_Pin_Init(CYBSP_BT_UART_RTS_PORT, CYBSP_BT_UART_RTS_PIN, &CYBSP_BT_UART_RTS_config);
     Cy_GPIO_Pin_Init(CYBSP_BT_HOST_WAKE_PORT, CYBSP_BT_HOST_WAKE_PIN, &CYBSP_BT_HOST_WAKE_config);
+    Cy_GPIO_Pin_Init(CYBSP_ARD_D6_PORT, CYBSP_ARD_D6_PIN, &CYBSP_ARD_D6_config);
     Cy_GPIO_Pin_Init(CYBSP_BT_DEVICE_WAKE_PORT, CYBSP_BT_DEVICE_WAKE_PIN, &CYBSP_BT_DEVICE_WAKE_config);
     Cy_GPIO_Pin_Init(CYBSP_BT_POWER_PORT, CYBSP_BT_POWER_PIN, &CYBSP_BT_POWER_config);
-    Cy_GPIO_Pin_Init(CYBSP_SMART_IO_OUTPUT_PORT, CYBSP_SMART_IO_OUTPUT_PIN, &CYBSP_SMART_IO_OUTPUT_config);
+    Cy_GPIO_Pin_Init(CYBSP_ARD_D7_PORT, CYBSP_ARD_D7_PIN, &CYBSP_ARD_D7_config);
+    Cy_GPIO_Pin_Init(CYBSP_BT_DEV_WAKE_PORT, CYBSP_BT_DEV_WAKE_PIN, &CYBSP_BT_DEV_WAKE_config);
     Cy_GPIO_Pin_Init(CYBSP_WIFI_HOST_WAKE_PORT, CYBSP_WIFI_HOST_WAKE_PIN, &CYBSP_WIFI_HOST_WAKE_config);
+    Cy_GPIO_Pin_Init(CYBSP_ARD_D5_PORT, CYBSP_ARD_D5_PIN, &CYBSP_ARD_D5_config);
     Cy_GPIO_Pin_Init(CYBSP_WIFI_WL_REG_ON_PORT, CYBSP_WIFI_WL_REG_ON_PIN, &CYBSP_WIFI_WL_REG_ON_config);
+    Cy_GPIO_Pin_Init(CYBSP_ARD_D4_PORT, CYBSP_ARD_D4_PIN, &CYBSP_ARD_D4_config);
+    Cy_SysClk_PeriGroupSlaveInit(CY_MMIO_SMARTIO_PERI_NR, CY_MMIO_SMARTIO_GROUP_NR, CY_MMIO_SMARTIO_SLAVE_NR, CY_MMIO_SMARTIO_CLK_HF_NR);
+    Cy_SysClk_PeriPclkAssignDivider(PCLK_IOSS_CLOCK_SMARTIO_PCLK_POS_EN11, CY_SYSCLK_DIV_24_5_BIT, 0U);
     Cy_GPIO_Pin_Init(CYBSP_WIFI_SDIO_CLK_PORT, CYBSP_WIFI_SDIO_CLK_PIN, &CYBSP_WIFI_SDIO_CLK_config);
     Cy_GPIO_Pin_Init(CYBSP_WIFI_SDIO_D0_PORT, CYBSP_WIFI_SDIO_D0_PIN, &CYBSP_WIFI_SDIO_D0_config);
     Cy_GPIO_Pin_Init(CYBSP_WIFI_SDIO_D1_PORT, CYBSP_WIFI_SDIO_D1_PIN, &CYBSP_WIFI_SDIO_D1_config);

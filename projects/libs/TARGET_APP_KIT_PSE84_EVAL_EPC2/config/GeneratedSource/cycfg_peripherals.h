@@ -4,13 +4,13 @@
  * Description:
  * Analog configuration
  * This file was automatically generated and should not be modified.
- * Configurator Backend 3.70.0
- * device-db 4.37.0.10260
- * mtb-dsl-pse8xxgp 1.5.0.1072
+ * Configurator Backend 3.90.0
+ * device-db 4.42.0.11594
+ * mtb-dsl-pse8xxgp 1.6.0.1310
  *
  *******************************************************************************
- * Copyright 2026 Cypress Semiconductor Corporation (an Infineon company) or
- * an affiliate of Cypress Semiconductor Corporation.
+ * Copyright 2026, Infineon Technologies AG, or an affiliate of Infineon
+ * Technologies AG. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
@@ -102,6 +102,12 @@ extern "C" {
 #define CYBSP_DEBUG_UART_M33_ENABLED 1U
 #define CYBSP_DEBUG_UART_M33_HW SCB5
 #define CYBSP_DEBUG_UART_M33_IRQ scb_5_interrupt_IRQn
+#define UNUSED_SCB_4_ENABLED 1U
+#define SPI_I2S_ENABLED UNUSED_SCB_4_ENABLED
+#define UNUSED_SCB_4_HW SCB6
+#define SPI_I2S_HW UNUSED_SCB_4_HW
+#define UNUSED_SCB_4_IRQ scb_6_interrupt_IRQn
+#define SPI_I2S_IRQ UNUSED_SCB_4_IRQ
 #define CYBSP_I2C_7_ENABLED 1U
 #define CYBSP_I2C_7_HW SCB7
 #define CYBSP_I2C_7_IRQ scb_7_interrupt_IRQn
@@ -142,7 +148,7 @@ extern "C" {
 #define CYBSP_SMIF_CORE_0_XSPI_FLASH_ENABLED 1U
 #define CYBSP_SMIF_CORE_0_XSPI_FLASH_HW SMIF0_CORE
 #define CYBSP_SMIF_CORE_0_XSPI_FLASH_IRQ smif_0_smif0_interrupt_nsec_IRQn
-#define CYBSP_SMIF_CORE_0_XSPI_FLASH_MEMORY_MODE_ALIGMENT_ERROR (0UL)
+#define CYBSP_SMIF_CORE_0_XSPI_FLASH_MEMORY_MODE_ALIGNMENT_ERROR (0UL)
 #define CYBSP_SMIF_CORE_0_XSPI_FLASH_RX_DATA_FIFO_UNDERFLOW (0UL)
 #define CYBSP_SMIF_CORE_0_XSPI_FLASH_TX_COMMAND_FIFO_OVERFLOW (0UL)
 #define CYBSP_SMIF_CORE_0_XSPI_FLASH_TX_DATA_FIFO_OVERFLOW (0UL)
@@ -162,7 +168,7 @@ extern "C" {
 #define CYBSP_SMIF_CORE_1_PSRAM_ENABLED 1U
 #define CYBSP_SMIF_CORE_1_PSRAM_HW SMIF1_CORE
 #define CYBSP_SMIF_CORE_1_PSRAM_IRQ smif_1_smif0_interrupt_nsec_IRQn
-#define CYBSP_SMIF_CORE_1_PSRAM_MEMORY_MODE_ALIGMENT_ERROR (0UL)
+#define CYBSP_SMIF_CORE_1_PSRAM_MEMORY_MODE_ALIGNMENT_ERROR (0UL)
 #define CYBSP_SMIF_CORE_1_PSRAM_RX_DATA_FIFO_UNDERFLOW (0UL)
 #define CYBSP_SMIF_CORE_1_PSRAM_TX_COMMAND_FIFO_OVERFLOW (0UL)
 #define CYBSP_SMIF_CORE_1_PSRAM_TX_DATA_FIFO_OVERFLOW (0UL)
@@ -199,6 +205,9 @@ extern "C" {
 #define emUSB_OS_Timer_HW TCPWM0
 #define emUSB_OS_Timer_NUM 1UL
 #define emUSB_OS_Timer_IRQ tcpwm_0_interrupts_1_IRQn
+#define CYBSP_MCLK_TIMER_ENABLED 1U
+#define CYBSP_MCLK_TIMER_HW TCPWM0
+#define CYBSP_MCLK_TIMER_NUM 3UL
 #define tcpwm_0_group_0_cnt_5_ENABLED 1U
 #define tcpwm_0_group_0_cnt_5_HW TCPWM0
 #define tcpwm_0_group_0_cnt_5_NUM 5UL
@@ -298,6 +307,22 @@ extern const mtb_hal_clock_t CYBSP_DEBUG_UART_M33_hal_clock;
 #if defined (COMPONENT_MTB_HAL) && (MTB_HAL_DRIVER_AVAILABLE_UART)
 extern const mtb_hal_uart_configurator_t CYBSP_DEBUG_UART_M33_hal_config;
 #endif /* defined (COMPONENT_MTB_HAL) && (MTB_HAL_DRIVER_AVAILABLE_UART) */
+
+extern const cy_stc_scb_spi_config_t UNUSED_SCB_4_config;
+
+#define SPI_I2S_config UNUSED_SCB_4_config
+
+#if defined (COMPONENT_MTB_HAL)
+extern const mtb_hal_peri_div_t UNUSED_SCB_4_clock_ref;
+#define SPI_I2S_clock_ref UNUSED_SCB_4_clock_ref
+extern const mtb_hal_clock_t UNUSED_SCB_4_hal_clock;
+#define SPI_I2S_hal_clock UNUSED_SCB_4_hal_clock
+#endif /* defined (COMPONENT_MTB_HAL) */
+
+#if defined (COMPONENT_MTB_HAL) && (MTB_HAL_DRIVER_AVAILABLE_SPI)
+extern const mtb_hal_spi_configurator_t UNUSED_SCB_4_hal_config;
+#define SPI_I2S_hal_config UNUSED_SCB_4_hal_config
+#endif /* defined (COMPONENT_MTB_HAL) && (MTB_HAL_DRIVER_AVAILABLE_SPI) */
 
 extern const cy_stc_scb_i2c_config_t CYBSP_I2C_7_config;
 
@@ -435,6 +460,17 @@ extern mtb_hal_clock_t emUSB_OS_Timer_hal_clock;
 #if defined (COMPONENT_MTB_HAL) && (MTB_HAL_DRIVER_AVAILABLE_TIMER)
 extern mtb_hal_timer_configurator_t emUSB_OS_Timer_hal_config;
 #endif /* defined (COMPONENT_MTB_HAL) && (MTB_HAL_DRIVER_AVAILABLE_TIMER) */
+
+extern const cy_stc_tcpwm_pwm_config_t CYBSP_MCLK_TIMER_config;
+
+#if defined (COMPONENT_MTB_HAL)
+extern const mtb_hal_peri_div_t CYBSP_MCLK_TIMER_clock_ref;
+extern const mtb_hal_clock_t CYBSP_MCLK_TIMER_hal_clock;
+#endif /* defined (COMPONENT_MTB_HAL) */
+
+#if defined (COMPONENT_MTB_HAL) && (MTB_HAL_DRIVER_AVAILABLE_PWM)
+extern const mtb_hal_pwm_configurator_t CYBSP_MCLK_TIMER_hal_config;
+#endif /* defined (COMPONENT_MTB_HAL) && (MTB_HAL_DRIVER_AVAILABLE_PWM) */
 
 extern const cy_stc_tcpwm_pwm_config_t tcpwm_0_group_0_cnt_5_config;
 
