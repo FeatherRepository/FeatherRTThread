@@ -260,6 +260,7 @@ static rt_bool_t _sdcard_mount(const char **mounted_device)
 
     if (device_name == RT_NULL)
     {
+        LOG_W("no sd card block device detected");
         return RT_FALSE;
     }
 
@@ -465,25 +466,31 @@ static void sd_hotplug_thread(void *parameter)
 int board_sdcard_export_begin(const char **device_name)
 {
 #ifdef BSP_USING_SDCARD
-    const char *name = "sd";
+    const char *name;
 
     if (device_name == RT_NULL || g_sdcard_exported ||
-        g_sdcard_transitioning || !g_sdcard_mounted)
+        g_sdcard_transitioning)
     {
         return -RT_EBUSY;
     }
 
     /* Expose the physical disk so the host can inspect, repartition and
-     * format it rather than seeing only one logical volume. */
-    if (rt_device_find(name) == RT_NULL)
+     * format it rather than seeing only one logical volume.  A card whose
+     * filesystem could not be mounted (e.g. unformatted) must still be
+     * exportable; only report -RT_ENOENT when no card block device exists. */
+    name = (g_sdcard_mounted && g_sdcard_mounted_device != RT_NULL) ?
+           g_sdcard_mounted_device : _sdcard_find_device();
+    if (name == RT_NULL || rt_device_find(name) == RT_NULL)
     {
+        LOG_W("sd card export failed: no card detected");
         return -RT_ENOENT;
     }
 
     g_sdcard_transitioning = RT_TRUE;
-    if (dfs_unmount(SDCARD_MOUNT_POINT) != RT_EOK)
+    if (g_sdcard_mounted && dfs_unmount(SDCARD_MOUNT_POINT) != RT_EOK)
     {
         g_sdcard_transitioning = RT_FALSE;
+        LOG_W("sd card export failed: unmount '%s' busy", SDCARD_MOUNT_POINT);
         return -RT_EBUSY;
     }
 

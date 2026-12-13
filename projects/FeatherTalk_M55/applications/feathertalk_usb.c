@@ -486,6 +486,11 @@ int ft_usb_set_function(ft_usb_function_t function)
     defined(RT_USING_CHERRYUSB) && defined(RT_CHERRYUSB_DEVICE) && \
     defined(RT_CHERRYUSB_DEVICE_MSC)
         result = usb_storage_start();
+        if (result != RT_EOK)
+        {
+            rt_kprintf("USB MSC start failed (%d)%s\n", result,
+                       result == -RT_ENOENT ? ": no SD card detected" : "");
+        }
 #else
         result = -RT_ENOSYS;
 #endif
