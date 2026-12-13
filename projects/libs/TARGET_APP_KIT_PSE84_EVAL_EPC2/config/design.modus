@@ -4238,7 +4238,7 @@
                         </Aliases>
                     </Block>
                     <Parameters>
-                        <Param id="intDivider" value="87"/>
+                        <Param id="intDivider" value="43"/>
                         <Param id="startOnReset" value="true"/>
                     </Parameters>
                 </Personality>
@@ -4249,7 +4249,7 @@
                         </Aliases>
                     </Block>
                     <Parameters>
-                        <Param id="intDivider" value="10"/>
+                        <Param id="intDivider" value="5"/>
                         <Param id="startOnReset" value="true"/>
                     </Parameters>
                 </Personality>
@@ -4260,7 +4260,7 @@
                         </Aliases>
                     </Block>
                     <Parameters>
-                        <Param id="intDivider" value="1"/>
+                        <Param id="intDivider" value="2"/>
                         <Param id="startOnReset" value="true"/>
                     </Parameters>
                 </Personality>
@@ -4271,7 +4271,7 @@
                         </Aliases>
                     </Block>
                     <Parameters>
-                        <Param id="intDivider" value="8"/>
+                        <Param id="intDivider" value="1"/>
                         <Param id="startOnReset" value="true"/>
                     </Parameters>
                 </Personality>
@@ -4282,7 +4282,7 @@
                         </Aliases>
                     </Block>
                     <Parameters>
-                        <Param id="intDivider" value="5"/>
+                        <Param id="intDivider" value="3"/>
                         <Param id="startOnReset" value="true"/>
                     </Parameters>
                 </Personality>
@@ -4293,7 +4293,7 @@
                         </Aliases>
                     </Block>
                     <Parameters>
-                        <Param id="intDivider" value="10"/>
+                        <Param id="intDivider" value="5"/>
                         <Param id="startOnReset" value="true"/>
                     </Parameters>
                 </Personality>
@@ -4304,7 +4304,7 @@
                         </Aliases>
                     </Block>
                     <Parameters>
-                        <Param id="intDivider" value="87"/>
+                        <Param id="intDivider" value="43"/>
                         <Param id="startOnReset" value="true"/>
                     </Parameters>
                 </Personality>
@@ -4315,7 +4315,7 @@
                         </Aliases>
                     </Block>
                     <Parameters>
-                        <Param id="intDivider" value="10000"/>
+                        <Param id="intDivider" value="4915"/>
                         <Param id="startOnReset" value="true"/>
                     </Parameters>
                 </Personality>
@@ -4326,7 +4326,7 @@
                         </Aliases>
                     </Block>
                     <Parameters>
-                        <Param id="intDivider" value="250"/>
+                        <Param id="intDivider" value="123"/>
                         <Param id="startOnReset" value="true"/>
                     </Parameters>
                 </Personality>
@@ -4337,8 +4337,8 @@
                         </Aliases>
                     </Block>
                     <Parameters>
-                        <Param id="fracDivider" value="16"/>
-                        <Param id="intDivider" value="108"/>
+                        <Param id="fracDivider" value="11"/>
+                        <Param id="intDivider" value="53"/>
                         <Param id="startOnReset" value="true"/>
                     </Parameters>
                 </Personality>
@@ -4350,7 +4350,7 @@
                     </Block>
                     <Parameters>
                         <Param id="fracDivider" value="0"/>
-                        <Param id="intDivider" value="5000"/>
+                        <Param id="intDivider" value="2458"/>
                         <Param id="startOnReset" value="true"/>
                     </Parameters>
                 </Personality>
@@ -4362,7 +4362,7 @@
                     </Block>
                     <Parameters>
                         <Param id="fracDivider" value="0"/>
-                        <Param id="intDivider" value="8"/>
+                        <Param id="intDivider" value="4"/>
                         <Param id="startOnReset" value="true"/>
                     </Parameters>
                 </Personality>
@@ -4953,8 +4953,8 @@
                     <Block location="srss[0].clock[0].hfclk[10]" locked="true"/>
                     <Parameters>
                         <Param id="ClkHfCsv" value="false"/>
-                        <Param id="divider" value="4"/>
-                        <Param id="sourceClockNumber" value="0"/>
+                        <Param id="divider" value="1"/>
+                        <Param id="sourceClockNumber" value="1"/>
                     </Parameters>
                 </Personality>
                 <Personality template="hfclk_v2" version="1.0" instance="JKLviw75dEE">
@@ -6498,15 +6498,17 @@
                 <Net>
                     <Port name="peri[0].group[1].div_8[1].clk[0]"/>
                     <Port name="scb[9].clock_scb_en[0]"/>
+                    <Port name="scb[7].clock_scb_en[0]"/>
                 </Net>
                 <Net>
                     <Port name="peri[0].group[1].div_8[2].clk[0]"/>
-                    <Port name="tcpwm[0].group[0].cnt[1].clock_counter_en[0]"/>
+                    <Port name="tcpwm[0].group[0].cnt[3].clock_counter_en[0]"/>
                 </Net>
                 <Net>
                     <Port name="peri[0].group[1].div_8[3].clk[0]"/>
-                    <Port name="scb[7].clock_scb_en[0]"/>
+                    <Port name="tcpwm[0].group[0].cnt[1].clock_counter_en[0]"/>
                 </Net>
+                
                 <Net>
                     <Port name="peri[0].group[8].div_16[0].clk[0]"/>
                     <Port name="scb[1].clock_scb_en[0]"/>
@@ -6634,7 +6636,6 @@
 <Port name="peri[0].group[1].div_24_5[0].clk[0]"/>
 <Port name="ioss[0].port[11].smartio[0].clock[0]"/>
 <Port name="scb[6].clock_scb_en[0]"/>
-<Port name="tcpwm[0].group[0].cnt[3].clock_counter_en[0]"/>
 </Net>
 </Netlist>
         

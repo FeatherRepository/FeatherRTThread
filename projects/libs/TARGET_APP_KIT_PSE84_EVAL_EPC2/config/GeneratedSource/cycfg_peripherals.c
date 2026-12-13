@@ -879,9 +879,9 @@ const cy_stc_scb_i2c_config_t CYBSP_I2C_7_config =
 #if defined (COMPONENT_MTB_HAL)
 const mtb_hal_peri_div_t CYBSP_I2C_7_clock_ref =
 {
-    .clk_dst = (en_clk_dst_t)CYBSP_PWM_DT_CLK_DIV_GRP_NUM,
-    .div_type = CYBSP_PWM_DT_CLK_DIV_HW,
-    .div_num = CYBSP_PWM_DT_CLK_DIV_NUM,
+    .clk_dst = (en_clk_dst_t)CYBSP_SPI_CONTROLLER_CLK_DIV_GRP_NUM,
+    .div_type = CYBSP_SPI_CONTROLLER_CLK_DIV_HW,
+    .div_num = CYBSP_SPI_CONTROLLER_CLK_DIV_NUM,
 };
 const mtb_hal_clock_t CYBSP_I2C_7_hal_clock =
 {
@@ -1456,7 +1456,7 @@ const mtb_hal_timer_configurator_t CYBSP_GENERAL_PURPOSE_TIMER_hal_config =
 
 cy_stc_tcpwm_counter_config_t emUSB_OS_Timer_config =
 {
-    .period = 99999,
+    .period = 49151,
     .clockPrescaler = CY_TCPWM_COUNTER_PRESCALER_DIVBY_1,
     .runMode = CY_TCPWM_COUNTER_CONTINUOUS,
     .countDirection = CY_TCPWM_COUNTER_COUNT_UP,
@@ -1489,7 +1489,7 @@ mtb_hal_peri_div_t emUSB_OS_Timer_clock_ref =
 {
     .clk_dst = (en_clk_dst_t)PCLK_TCPWM0_CLOCK_COUNTER_EN1,
     .div_type = CY_SYSCLK_DIV_8_BIT,
-    .div_num = 2,
+    .div_num = 3,
 };
 mtb_hal_clock_t emUSB_OS_Timer_hal_clock =
 {
@@ -1577,8 +1577,8 @@ const cy_stc_tcpwm_pwm_config_t CYBSP_MCLK_TIMER_config =
 const mtb_hal_peri_div_t CYBSP_MCLK_TIMER_clock_ref =
 {
     .clk_dst = (en_clk_dst_t)PCLK_TCPWM0_CLOCK_COUNTER_EN3,
-    .div_type = CY_SYSCLK_DIV_24_5_BIT,
-    .div_num = 0,
+    .div_type = CY_SYSCLK_DIV_8_BIT,
+    .div_num = 2,
 };
 const mtb_hal_clock_t CYBSP_MCLK_TIMER_hal_clock =
 {
@@ -2086,7 +2086,7 @@ void init_cycfg_peripherals(void)
     Cy_SysClk_PeriGroupSlaveInit(CY_MMIO_SCB6_PERI_NR, CY_MMIO_SCB6_GROUP_NR, CY_MMIO_SCB6_SLAVE_NR, CY_MMIO_SCB6_CLK_HF_NR);
     Cy_SysClk_PeriPclkAssignDivider(PCLK_SCB6_CLOCK_SCB_EN, CY_SYSCLK_DIV_24_5_BIT, 0U);
     Cy_SysClk_PeriGroupSlaveInit(CY_MMIO_SCB7_PERI_NR, CY_MMIO_SCB7_GROUP_NR, CY_MMIO_SCB7_SLAVE_NR, CY_MMIO_SCB7_CLK_HF_NR);
-    Cy_SysClk_PeriPclkAssignDivider(PCLK_SCB7_CLOCK_SCB_EN, CY_SYSCLK_DIV_8_BIT, 3U);
+    Cy_SysClk_PeriPclkAssignDivider(PCLK_SCB7_CLOCK_SCB_EN, CY_SYSCLK_DIV_8_BIT, 1U);
     Cy_SysClk_PeriGroupSlaveInit(CY_MMIO_SCB9_PERI_NR, CY_MMIO_SCB9_GROUP_NR, CY_MMIO_SCB9_SLAVE_NR, CY_MMIO_SCB9_CLK_HF_NR);
     Cy_SysClk_PeriPclkAssignDivider(PCLK_SCB9_CLOCK_SCB_EN, CY_SYSCLK_DIV_8_BIT, 1U);
 #if defined (CY_DEVICE_CONFIGURATOR_IP_ENABLE_FEATURE)
@@ -2115,11 +2115,11 @@ void init_cycfg_peripherals(void)
 #if defined (CY_DEVICE_CONFIGURATOR_IP_ENABLE_FEATURE)
     Cy_SysClk_PeriGroupSlaveInit(CY_MMIO_TCPWM0_PERI_NR, CY_MMIO_TCPWM0_GROUP_NR, CY_MMIO_TCPWM0_SLAVE_NR, CY_MMIO_TCPWM0_CLK_HF_NR);
 #endif /* defined (CY_DEVICE_CONFIGURATOR_IP_ENABLE_FEATURE) */
-    Cy_SysClk_PeriphAssignDivider(PCLK_TCPWM0_CLOCK_COUNTER_EN1, CY_SYSCLK_DIV_8_BIT, 2U);
+    Cy_SysClk_PeriphAssignDivider(PCLK_TCPWM0_CLOCK_COUNTER_EN1, CY_SYSCLK_DIV_8_BIT, 3U);
 #if defined (CY_DEVICE_CONFIGURATOR_IP_ENABLE_FEATURE)
     Cy_SysClk_PeriGroupSlaveInit(CY_MMIO_TCPWM0_PERI_NR, CY_MMIO_TCPWM0_GROUP_NR, CY_MMIO_TCPWM0_SLAVE_NR, CY_MMIO_TCPWM0_CLK_HF_NR);
 #endif /* defined (CY_DEVICE_CONFIGURATOR_IP_ENABLE_FEATURE) */
-    Cy_SysClk_PeriphAssignDivider(PCLK_TCPWM0_CLOCK_COUNTER_EN3, CY_SYSCLK_DIV_24_5_BIT, 0U);
+    Cy_SysClk_PeriphAssignDivider(PCLK_TCPWM0_CLOCK_COUNTER_EN3, CY_SYSCLK_DIV_8_BIT, 2U);
 #if defined (CY_DEVICE_CONFIGURATOR_IP_ENABLE_FEATURE)
     Cy_SysClk_PeriGroupSlaveInit(CY_MMIO_TCPWM0_PERI_NR, CY_MMIO_TCPWM0_GROUP_NR, CY_MMIO_TCPWM0_SLAVE_NR, CY_MMIO_TCPWM0_CLK_HF_NR);
 #endif /* defined (CY_DEVICE_CONFIGURATOR_IP_ENABLE_FEATURE) */

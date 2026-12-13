@@ -8,6 +8,7 @@
 #include "cy_tcpwm_pwm.h"
 #include "cycfg_peripherals.h"
 #include "cycfg_pins.h"
+#include "cycfg_clocks.h"
 #include "mtb_hal_spi.h"
 #include "feathertalk_smartio_i2s.h"
 
@@ -129,74 +130,92 @@ rt_err_t ft_sio_scb_interrupt_init(void)
 
 /*
  * The Device Configurator owns the peripheral clock tree of this design.
- * design.modus routes the SCB6, the Smart I/O fabric and the MCLK counter to
- * the 24.5 bit divider 0 of peripheral clock group 1 (CYBSP_SMART_IO_CLK_DIV),
- * the only divider of that group no other peripheral uses, and the generated
- * code programs it:
+ * Peripheral clock group 1 is rooted at CLK_HF10, which design.modus sources
+ * from PLL1 (49.152 MHz) so that audio rates are exact:
  *
- *   cycfg_peripheral_clocks.c  divider 24.5 #0 of group 1, integer divide
- *   cycfg_peripherals.c        Cy_SysClk_PeriPclkAssignDivider(PCLK_SCB6_CLOCK_SCB_EN, ...)
- *   cycfg_pins.c               Cy_SysClk_PeriPclkAssignDivider(PCLK_IOSS_CLOCK_SMARTIO_PCLK_POS_EN11, ...)
+ *   divider 24.5 #0 (CYBSP_SMART_IO_CLK_DIV): /4 -> 12.288 MHz
+ *       feeds SCB6 (BCLK = 12.288 MHz / 4 = 3.072 MHz, WS = 48.000 kHz)
+ *       and the port 11 Smart I/O fabric (4x SCK).
+ *   divider 8 #2 (reused from the unused USB OS timer slot): /2 -> 24.576 MHz
+ *       feeds TCPWM group 0 counter 3, which divides by 2 to produce
+ *       MCLK = 12.288 MHz (256 x Fs).
  *
- * The firmware programs the divider value itself: the divider is shared with
- * the other core, which still runs the original board value of 505050 (a
- * 198 Hz clock, far too slow for the fabric), so the value has to be set
- * again once the audio path starts.
+ * The firmware re-asserts both dividers when the audio path starts so the
+ * values cannot be left at stale board defaults, and reads them back to know
+ * the exact clock frequencies feeding the serializer and the MCLK counter.
  */
 #define FT_SIO_PCLK_GROUP_NUM 1U
 #define FT_SIO_PCLK_INST_NUM  0U
-/* The 24.5 bit divider of peripheral clock group 1 as the generated code
- * addresses it. */
-#define FT_SIO_PCLK_DIV_GROUP  ((en_clk_dst_t)CYBSP_SMART_IO_CLK_DIV_GRP_NUM)
+#define FT_SIO_SIO_DIV_NUM    0U
+#define FT_SIO_MCLK_DIV_NUM   CYBSP_USB_OS_TIMER_CLK_DIV_NUM
+#define FT_SIO_PCLK_DIV_GROUP ((en_clk_dst_t)CYBSP_SMART_IO_CLK_DIV_GRP_NUM)
 
 static uint32_t ft_sio_clocks_setup(uint32_t sample_rate)
 {
     uint32_t hf_hz;
-    uint32_t div_int;
-    uint32_t div_frac;
-    uint32_t div_ctl;
+    uint32_t sio_int;
+    uint32_t sio_frac;
+    uint32_t mclk_int;
+    uint32_t mclk_ctl;
 
     RT_UNUSED(sample_rate);
+
+    /* Make sure the peripheral clock group root (CLK_HF10) is sourced from
+     * PLL1 (49.152 MHz) with no divider, in case another core left it on the
+     * 100 MHz CPU clock path. */
+    Cy_SysClk_ClkHfSetSource(CY_CFG_SYSCLK_CLKHF10, CY_SYSCLK_CLKHF_IN_CLKPATH1);
+    Cy_SysClk_ClkHfSetDivider(CY_CFG_SYSCLK_CLKHF10, CY_SYSCLK_CLKHF_NO_DIVIDE);
 
     /* The routing itself is done by the generated configuration, but repeating
      * the assignment is harmless and keeps this function independent of the
      * order in which the generated init functions run. */
     Cy_SysClk_PeriPclkAssignDivider((en_clk_dst_t)PCLK_SCB6_CLOCK_SCB_EN,
-                                    CY_SYSCLK_DIV_24_5_BIT, 0U);
+                                    CY_SYSCLK_DIV_24_5_BIT, FT_SIO_SIO_DIV_NUM);
     Cy_SysClk_PeriPclkAssignDivider(
         (en_clk_dst_t)PCLK_IOSS_CLOCK_SMARTIO_PCLK_POS_EN11,
-        CY_SYSCLK_DIV_24_5_BIT, 0U);
+        CY_SYSCLK_DIV_24_5_BIT, FT_SIO_SIO_DIV_NUM);
     Cy_SysClk_PeriPclkAssignDivider(
         (en_clk_dst_t)PCLK_TCPWM0_CLOCK_COUNTER_EN3,
-        CY_SYSCLK_DIV_24_5_BIT, 0U);
+        CY_SYSCLK_DIV_8_BIT, FT_SIO_MCLK_DIV_NUM);
 
-    /*
-     * The divider itself has to be programmed here as well: the board design
-     * shares this divider with the other core, which still uses the original
-     * board value of 505050 (a 198 Hz clock, far too slow for the fabric).
-     * The register holds the raw divide value, so the divide factor is
-     * (int + 1) plus the fraction part: 7 gives a divide by 8 and therefore
-     * 100 MHz / 8 = 12.5 MHz.
-     */
+    /* 49.152 MHz / 4 = 12.288 MHz for SCB6 and the Smart I/O fabric.
+     * The register holds (divide - 1), so 3 selects a divide by 4. */
     Cy_SysClk_PeriPclkDisableDivider(FT_SIO_PCLK_DIV_GROUP,
-                                     CY_SYSCLK_DIV_24_5_BIT, 0U);
+                                     CY_SYSCLK_DIV_24_5_BIT, FT_SIO_SIO_DIV_NUM);
     Cy_SysClk_PeriPclkSetFracDivider(FT_SIO_PCLK_DIV_GROUP,
-                                     CY_SYSCLK_DIV_24_5_BIT, 0U, 7U, 0U);
+                                     CY_SYSCLK_DIV_24_5_BIT, FT_SIO_SIO_DIV_NUM,
+                                     3U, 0U);
     Cy_SysClk_PeriPclkEnableDivider(FT_SIO_PCLK_DIV_GROUP,
-                                     CY_SYSCLK_DIV_24_5_BIT, 0U);
+                                    CY_SYSCLK_DIV_24_5_BIT, FT_SIO_SIO_DIV_NUM);
+
+    /* 49.152 MHz / 2 = 24.576 MHz for the MCLK counter. */
+    Cy_SysClk_PeriPclkDisableDivider(FT_SIO_PCLK_DIV_GROUP,
+                                     CY_SYSCLK_DIV_8_BIT, FT_SIO_MCLK_DIV_NUM);
+    Cy_SysClk_PeriPclkSetDivider(FT_SIO_PCLK_DIV_GROUP,
+                                 CY_SYSCLK_DIV_8_BIT, FT_SIO_MCLK_DIV_NUM, 1U);
+    Cy_SysClk_PeriPclkEnableDivider(FT_SIO_PCLK_DIV_GROUP,
+                                    CY_SYSCLK_DIV_8_BIT, FT_SIO_MCLK_DIV_NUM);
 
     hf_hz = Cy_SysClk_ClkHfGetFrequency(CY_MMIO_SCB6_CLK_HF_NR);
 
-    /* Read the divider back to know the real clock frequency. */
-    div_ctl = PERI_DIV_24_5_CTL(FT_SIO_PCLK_INST_NUM, FT_SIO_PCLK_GROUP_NUM, 0U);
-    div_int = (div_ctl & PERI_DIV_24_5_CTL_INT24_DIV_Msk) >>
-              PERI_DIV_24_5_CTL_INT24_DIV_Pos;
-    div_frac = (div_ctl & PERI_DIV_24_5_CTL_FRAC5_DIV_Msk) >>
-               PERI_DIV_24_5_CTL_FRAC5_DIV_Pos;
+    /* Read the dividers back to know the real clock frequencies. */
+    {
+        uint32_t div_ctl = PERI_DIV_24_5_CTL(FT_SIO_PCLK_INST_NUM,
+                                             FT_SIO_PCLK_GROUP_NUM,
+                                             FT_SIO_SIO_DIV_NUM);
+        sio_int = (div_ctl & PERI_DIV_24_5_CTL_INT24_DIV_Msk) >>
+                  PERI_DIV_24_5_CTL_INT24_DIV_Pos;
+        sio_frac = (div_ctl & PERI_DIV_24_5_CTL_FRAC5_DIV_Msk) >>
+                   PERI_DIV_24_5_CTL_FRAC5_DIV_Pos;
+    }
+    mclk_ctl = PERI_DIV_8_CTL(FT_SIO_PCLK_INST_NUM, FT_SIO_PCLK_GROUP_NUM,
+                              FT_SIO_MCLK_DIV_NUM);
+    mclk_int = (mclk_ctl & PERI_DIV_8_CTL_INT8_DIV_Msk) >>
+               PERI_DIV_8_CTL_INT8_DIV_Pos;
 
     s_scb_peri_hz = (uint32_t)(((uint64_t)hf_hz * 32U) /
-                               (((uint64_t)div_int + 1U) * 32U + div_frac));
-    s_tcpwm_hz = s_scb_peri_hz;
+                               (((uint64_t)sio_int + 1U) * 32U + sio_frac));
+    s_tcpwm_hz = hf_hz / (mclk_int + 1U);
     return s_scb_peri_hz;
 }
 
@@ -492,8 +511,11 @@ static int ft_sio_reg_msh(int argc, char **argv)
                (unsigned)((SMARTIO_PRT11->CTL & SMARTIO_PRT_CTL_ENABLED_Msk) != 0U),
                (unsigned)((SMARTIO_PRT11->CTL & SMARTIO_PRT_CTL_CLOCK_SRC_Msk) >>
                           SMARTIO_PRT_CTL_CLOCK_SRC_Pos));
-    rt_kprintf("sio: hfclk=%lu Hz\\n",
-               (unsigned long)Cy_SysClk_ClkHfGetFrequency(CY_MMIO_SCB6_CLK_HF_NR));
+    rt_kprintf("sio: hfclk=%lu Hz  HF10 mux=%u div=%u sel_reg=0x%08x\\n",
+               (unsigned long)Cy_SysClk_ClkHfGetFrequency(CY_MMIO_SCB6_CLK_HF_NR),
+               (unsigned)Cy_SysClk_ClkHfGetSource(CY_CFG_SYSCLK_CLKHF10),
+               (unsigned)Cy_SysClk_ClkHfGetDivider(CY_CFG_SYSCLK_CLKHF10),
+               SRSS_CLK_ROOT_SELECT[CY_CFG_SYSCLK_CLKHF10]);
     {
         /* HSIOM of the pads that feed / leave the Smart I/O. */
         rt_kprintf("sio: hsiom P11.0=%lu P11.1=%lu P11.3=%lu P11.5=%lu P10.5=%lu\\n",
@@ -519,8 +541,10 @@ static int ft_sio_reg_msh(int argc, char **argv)
         uint32_t peri_mclk = (uint32_t)(PCLK_TCPWM0_CLOCK_COUNTER_EN3 &
                                         PERI_PCLK_PERI_NUM_Msk);
 
-        rt_kprintf("sio: div24_5 gr1#0=0x%08x  clkctl sio=0x%08x scb6=0x%08x mclk=0x%08x\\n",
-                   PERI_DIV_24_5_CTL(FT_SIO_PCLK_INST_NUM, FT_SIO_PCLK_GROUP_NUM, 0U),
+        rt_kprintf("sio: div24_5 gr1#0=0x%08x div8#%u=0x%08x  clkctl sio=0x%08x scb6=0x%08x mclk=0x%08x\\n",
+                   PERI_DIV_24_5_CTL(FT_SIO_PCLK_INST_NUM, FT_SIO_PCLK_GROUP_NUM, FT_SIO_SIO_DIV_NUM),
+                   (unsigned)FT_SIO_MCLK_DIV_NUM,
+                   PERI_DIV_8_CTL(FT_SIO_PCLK_INST_NUM, FT_SIO_PCLK_GROUP_NUM, FT_SIO_MCLK_DIV_NUM),
                    PERI_CLOCK_CTL(FT_SIO_PCLK_INST_NUM, FT_SIO_PCLK_GROUP_NUM, peri_sio),
                    PERI_CLOCK_CTL(FT_SIO_PCLK_INST_NUM, FT_SIO_PCLK_GROUP_NUM, peri_scb),
                    PERI_CLOCK_CTL(FT_SIO_PCLK_INST_NUM, FT_SIO_PCLK_GROUP_NUM, peri_mclk));

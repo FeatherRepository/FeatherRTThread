@@ -617,21 +617,53 @@ smartio-i2s: ready, 48000 Hz, frames=... dropped=0, timeouts=0, underruns=0, err
 (`smartio du=63 -> 63` is expected once the stream stops, because the DU is
 clocked from the SCK edge.)
 
-### 9.6 What is still missing for production audio
+### 9.6 Exact 48 kHz frame clock and 256 x Fs MCLK
 
-1. **Exact 48 kHz / 44.1 kHz rates and 256 x Fs MCLK.** The current peripheral
-   clock is 12.5 MHz (100 MHz / 8), which gives Fs = 48.828 kHz and MCLK =
-   128 x Fs (6.25 MHz). The official example uses a dedicated 49.152 MHz
-   peripheral clock for 48 kHz. Peripheral clock group 1 has no free divider,
-   so reaching 49.152 MHz (or 25 MHz for a 256 x Fs MCLK) needs either a PLL
-   root clock or moving another peripheral off a group-1 divider.
-2. **Startup ordering with the other core.** Because the other core can
-   overwrite the shared divider and the pad HSIOM after boot, the firmware
-   re-asserts both when the audio device opens. If `sound2` is ever used before
-   or concurrently with the other core, the clock/pin ownership must be agreed
-   between the cores.
-3. **Right channel / codec check.** The capture decoder currently samples the
-   second slot as 0; check the stereo slot layout against the target codec's
-   expected I2S timing if both channels are needed.
+The 100 MHz root clock of peripheral clock group 1 cannot produce an exact
+audio clock with a 5-bit fractional divider. As in the official example,
+`design.modus` now sources **CLK_HF10 from PLL1 (`pll250m[1]`)**, which the
+board already configures to **49.152 MHz** (no HF10 divider). The group-1
+dividers were rebalanced so every other peripheral keeps working:
+
+| Divider | Consumers | Divide | Frequency | Notes |
+|---|---|---|---|---|
+| `div_24_5[0]` | SCB6 + Smart I/O 11 | /4 | **12.288 MHz** | BCLK = 3.072 MHz, WS = 48.000 kHz |
+| `div_8[2]` | TCPWM grp0 cnt3 (MCLK) | /2 | **24.576 MHz** | PWM /2 -> **MCLK = 12.288 MHz (256 x Fs)** |
+| `div_8[3]` | TCPWM grp0 cnt1 (emUSB OS timer) | /1 | 49.152 MHz | USB tick ~2.03 ms (was 2 ms) |
+| `div_8[0]`, `div_16[1]` | Debug UARTs (M33 + M55) | /43 | 1.14307 MHz | 114.3 kbaud (-0.77 %), both cores match |
+| `div_16_5[0]` | BT UART | /53.34375 | 0.92138 MHz | -0.03 % |
+| `div_16[0]`, `div_8[1]` | I2C0 / SPI9 + SCB7 | /5 | 9.8304 MHz | HAL adapts SCL / SCLK |
+| `div_16[2]` | General purpose timer (cnt0) | /4915 | 10.0004 kHz | |
+| `div_16[3]` | LED / PWM counters | /123 | 399.6 kHz | |
+| `div_16_5[1]`, `div_8[4]` | SmartIO PWM / CANFD (unused) | /2458, /3 | 20.0 kHz, 16.384 MHz | |
+
+**Important flashing note:** M55 and M33 are programmed as **two separate
+images** (`tools/freather/flash-feathertalk.ps1`). Programming only
+`FeatherTalk_M55/rtthread.hex` leaves the old CM33 image in flash, which
+re-configures CLK_HF10 back to 100 MHz on boot. After changing
+`design.modus`, rebuild **both** `FeatherTalk_M33` and `FeatherTalk_M55` and
+flash both (`flash-feathertalk.ps1`, or `flash-demo.ps1` with
+`FeatherTalk_M33\build\rtthread.hex` after the M55 image).
+
+Verified on the board (`DSView/captures/i2s_48k3.raw`, 50 MS/s):
+
+`
+sio: hfclk=49152000 Hz  HF10 mux=1 div=0 sel_reg=0x80000001
+BCLK: period median=16.00 samples  duty=50.0%   -> 3.072 MHz
+WS  : period median=1042.00 samples (47984.6 Hz) -> 48.000 kHz (1041.67 samples ideal)
+MCLK: period median=4.00  samples  duty=50.0%   -> 12.288 MHz (256 x Fs)
+`
+
+The 115200 debug console, the CM33<->CM55 IPC (`err=0`) and USB audio
+(`UAC-PCM out rms 57.3%`) all continue to work.
+
+### 9.7 What is still open
+
+1. **44.1 kHz family rates.** Would need a second audio PLL setting
+   (e.g. 45.1584 MHz on a spare PLL) or runtime PLL reconfiguration.
+2. **Stereo slot / codec check.** Verify left/right slot mapping against the
+   target codec with a real audio file (the ramp test drives left = ramp,
+   right = 0).
+
 
 
