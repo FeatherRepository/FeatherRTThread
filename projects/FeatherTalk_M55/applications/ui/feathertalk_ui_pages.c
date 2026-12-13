@@ -7115,8 +7115,12 @@ static lv_obj_t *create_media_page(lv_obj_t *parent)
                     (void *)(uintptr_t)FT_PLAYER_OUTPUT_BT_A2DP));
     for (i = 0U; i < 4U; i++)
     {
-        lv_obj_set_width(s_media_output_buttons[i], 0);
-        lv_obj_set_flex_grow(s_media_output_buttons[i], 1);
+        /* The FPGA DAC slot is left NULL when the bridge is not compiled. */
+        if (s_media_output_buttons[i] != RT_NULL)
+        {
+            lv_obj_set_width(s_media_output_buttons[i], 0);
+            lv_obj_set_flex_grow(s_media_output_buttons[i], 1);
+        }
     }
     track_object(&s_media_output_status, lv_label_create(details));
     lv_obj_set_width(s_media_output_status, lv_pct(100));
