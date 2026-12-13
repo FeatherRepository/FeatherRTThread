@@ -29,7 +29,12 @@ static const uint8_t s_output_sample_bits[] = {16U, 24U};
 static const uint8_t s_output_channels[] = {1U, 2U};
 static volatile ft_audio_output_owner_t s_output_owner =
     FT_AUDIO_OUTPUT_OWNER_NONE;
+#ifdef FEATHERTALK_USING_SMARTIO_I2S
+/* The external I2S codec on sound2 is the default output for UAC playback. */
+static ft_audio_output_device_t s_output_device = FT_AUDIO_OUTPUT_SMARTIO_I2S;
+#else
 static ft_audio_output_device_t s_output_device = FT_AUDIO_OUTPUT_ONBOARD;
+#endif
 static uint8_t s_output_volume = 70U;
 /*
  * The stream format that was last requested. A device keeps its own format,
@@ -436,6 +441,10 @@ static int feather_audio_status(int argc, char **argv)
 }
 MSH_CMD_EXPORT(feather_audio_status, Show FeatherTalk audio devices and levels.);
 
+/* Provided by the UI shell when enabled; optional for headless builds. */
+extern int ft_preferences_sync_audio_output_device(uint8_t device)
+    __attribute__((weak));
+
 static int feather_audio_output(int argc, char **argv)
 {
     ft_audio_output_device_t device;
@@ -465,6 +474,11 @@ static int feather_audio_output(int argc, char **argv)
         return -RT_EINVAL;
     }
     result = ft_audio_select_output(device);
+    if (result == RT_EOK && ft_preferences_sync_audio_output_device != RT_NULL)
+    {
+        /* Keep the UI preference store in sync so the choice survives reboot. */
+        (void)ft_preferences_sync_audio_output_device((uint8_t)device);
+    }
     rt_kprintf("local output %s -> %d\n",
                ft_audio_get_output_device_name(), result);
     return result;
