@@ -271,7 +271,7 @@ void ft_sbc_stream_begin(void)
     {
         if (ft_audio_set_output_format(48000U, 16U, 2U) == RT_EOK)
         {
-            s_sound_dev = rt_device_find("sound0");
+            s_sound_dev = rt_device_find(ft_audio_get_output_device_name());
             if ((s_sound_dev != RT_NULL) &&
                 (rt_device_open(s_sound_dev, RT_DEVICE_OFLAG_WRONLY) == RT_EOK))
             {

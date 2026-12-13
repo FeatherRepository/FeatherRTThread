@@ -25,7 +25,6 @@ extern bool ft_bt_a2dp_source_active(void);
 #define FT_PLAYER_BT_PCM_SAMPLES 6144U
 #endif
 
-#define FT_PLAYER_DEVICE          "sound0"
 #define FT_PLAYER_BUFFER_SIZE     4096U
 #define FT_PLAYER_MP3_INPUT_SIZE  16384U
 #define FT_PLAYER_MP3_OUTPUT_SAMPLES 6144U
@@ -81,6 +80,7 @@ typedef struct
     size_t input_bytes;
     bool input_eof;
     bool bt_output;
+    ft_player_output_t output;
     mp3dec_t mp3;
 } ft_player_stream_t;
 
@@ -94,6 +94,38 @@ static volatile ft_player_output_t s_output = FT_PLAYER_OUTPUT_SPEAKER;
 static rt_thread_t s_player_thread;
 static bool s_initialized;
 static char s_directory[FT_PLAYER_PATH_MAX] = FT_PLAYER_DEFAULT_DIRECTORY;
+
+static ft_audio_output_device_t player_audio_device(ft_player_output_t output)
+{
+    switch (output)
+    {
+    case FT_PLAYER_OUTPUT_FPGA_I2S:
+        return FT_AUDIO_OUTPUT_FPGA_I2S;
+    case FT_PLAYER_OUTPUT_SMARTIO_I2S:
+        return FT_AUDIO_OUTPUT_SMARTIO_I2S;
+    default:
+        return FT_AUDIO_OUTPUT_ONBOARD;
+    }
+}
+
+static ft_player_output_t player_local_output(void)
+{
+    switch (ft_audio_get_output_device())
+    {
+    case FT_AUDIO_OUTPUT_FPGA_I2S:
+        return FT_PLAYER_OUTPUT_FPGA_I2S;
+    case FT_AUDIO_OUTPUT_SMARTIO_I2S:
+        return FT_PLAYER_OUTPUT_SMARTIO_I2S;
+    default:
+        return FT_PLAYER_OUTPUT_SPEAKER;
+    }
+}
+
+static ft_player_output_t player_effective_output(void)
+{
+    return s_output == FT_PLAYER_OUTPUT_BT_A2DP ?
+           FT_PLAYER_OUTPUT_BT_A2DP : player_local_output();
+}
 
 static void player_lock(void)
 {
@@ -413,11 +445,13 @@ static int player_open_stream(size_t index, ft_player_stream_t *stream)
     ft_wav_info_t wav;
     uint32_t output_rate;
     uint8_t output_bits;
+    ft_player_output_t output = player_effective_output();
     int result;
 
     result = ft_player_get_track(index, &track);
     if (result != RT_EOK) return result;
     player_stream_reset(stream);
+    stream->output = output;
     stream->codec = track.codec;
     stream->input_sample_rate = track.sample_rate;
     stream->channels = track.channels;
@@ -429,20 +463,20 @@ static int player_open_stream(size_t index, ft_player_stream_t *stream)
         if (result != RT_EOK) return result;
         stream->data_offset = wav.data_offset;
         stream->data_bytes = wav.data_bytes;
-        output_rate = s_output == FT_PLAYER_OUTPUT_BT_A2DP ?
+        output_rate = output == FT_PLAYER_OUTPUT_BT_A2DP ?
                       48000U : wav.sample_rate;
-        output_bits = s_output == FT_PLAYER_OUTPUT_BT_A2DP ?
+        output_bits = output == FT_PLAYER_OUTPUT_BT_A2DP ?
                       16U : wav.sample_bits;
     }
     else
     {
-        output_rate = s_output == FT_PLAYER_OUTPUT_BT_A2DP ?
+        output_rate = output == FT_PLAYER_OUTPUT_BT_A2DP ?
                       48000U : player_output_rate(track.sample_rate);
         output_bits = 16U;
         mp3dec_init(&stream->mp3);
     }
     stream->output_sample_rate = output_rate;
-    if (s_output == FT_PLAYER_OUTPUT_BT_A2DP)
+    if (output == FT_PLAYER_OUTPUT_BT_A2DP)
     {
         stream->bt_output = true;
         ft_player_bt_tap_reset();
@@ -466,7 +500,7 @@ static int player_open_stream(size_t index, ft_player_stream_t *stream)
     }
     if (!stream->bt_output)
     {
-        stream->device = rt_device_find(FT_PLAYER_DEVICE);
+        stream->device = rt_device_find(ft_audio_get_output_device_name());
         if (stream->device == RT_NULL ||
             rt_device_open(stream->device, RT_DEVICE_OFLAG_WRONLY) != RT_EOK)
         {
@@ -483,7 +517,7 @@ static int player_open_stream(size_t index, ft_player_stream_t *stream)
     s_status.sample_rate = output_rate;
     s_status.sample_bits = output_bits;
     s_status.channels = track.channels;
-    s_status.output = s_output;
+    s_status.output = output;
     s_status.last_error = RT_EOK;
     s_status.generation++;
     player_unlock();
@@ -799,6 +833,15 @@ static void player_worker(void *parameter)
             previous = s_status.state;
             player_unlock();
             player_close_stream(&stream);
+            if (s_output != FT_PLAYER_OUTPUT_BT_A2DP)
+            {
+                result = ft_audio_select_output(player_audio_device(s_output));
+                if (result != RT_EOK)
+                {
+                    player_set_state(FT_PLAYER_ERROR, result);
+                    continue;
+                }
+            }
             if (previous == FT_PLAYER_PLAYING ||
                 previous == FT_PLAYER_STARTING ||
                 previous == FT_PLAYER_PAUSED)
@@ -1048,22 +1091,36 @@ int ft_player_set_output(ft_player_output_t output)
 {
     ft_player_state_t state;
     bool restart;
+    bool same;
+    int result = RT_EOK;
+
     if (output != FT_PLAYER_OUTPUT_SPEAKER &&
-        output != FT_PLAYER_OUTPUT_BT_A2DP) return -RT_EINVAL;
-    /* One user-facing decision: the media output also selects what the A2DP
-     * Source encoder reads.  Speaker -> USB forwarding, BT -> local player. */
-    ft_bt_source_input_set(output == FT_PLAYER_OUTPUT_BT_A2DP ?
-                           FT_BT_SOURCE_INPUT_PLAYER :
-                           FT_BT_SOURCE_INPUT_USB);
+        output != FT_PLAYER_OUTPUT_BT_A2DP &&
+        output != FT_PLAYER_OUTPUT_FPGA_I2S &&
+        output != FT_PLAYER_OUTPUT_SMARTIO_I2S) return -RT_EINVAL;
     player_lock();
-    if (s_output == output)
-    {
-        player_unlock();
-        return RT_EOK;
-    }
     state = s_status.state;
     restart = state == FT_PLAYER_PLAYING || state == FT_PLAYER_STARTING ||
               state == FT_PLAYER_PAUSED;
+    same = s_output == output &&
+           (output == FT_PLAYER_OUTPUT_BT_A2DP ||
+            player_audio_device(output) == ft_audio_get_output_device());
+    player_unlock();
+
+    /* An idle output change can be applied synchronously. During playback the
+     * worker first closes the old stream and releases its owner, then selects
+     * the new local device before reopening the current track. */
+    if (!restart && output != FT_PLAYER_OUTPUT_BT_A2DP)
+    {
+        result = ft_audio_select_output(player_audio_device(output));
+        if (result != RT_EOK) return result;
+    }
+    ft_bt_source_input_set(output == FT_PLAYER_OUTPUT_BT_A2DP ?
+                           FT_BT_SOURCE_INPUT_PLAYER :
+                           FT_BT_SOURCE_INPUT_USB);
+    if (same) return RT_EOK;
+
+    player_lock();
     s_output = output;
     s_status.output = output;
     s_status.generation++;
@@ -1080,7 +1137,7 @@ int ft_player_get_output(ft_player_output_t *output)
 {
     if (output == RT_NULL) return -RT_EINVAL;
     player_lock();
-    *output = s_output;
+    *output = player_effective_output();
     player_unlock();
     return RT_EOK;
 }
@@ -1104,7 +1161,8 @@ static int feathertalk_player_init(void)
     s_initialized = true;
     rt_memset(&s_status, 0, sizeof(s_status));
     s_status.state = FT_PLAYER_STOPPED;
-    s_status.output = FT_PLAYER_OUTPUT_SPEAKER;
+    s_output = player_local_output();
+    s_status.output = s_output;
     s_status.folder_loop = true;
     workspace = rt_malloc(sizeof(*workspace));
     if (workspace == RT_NULL) return -RT_ENOMEM;
@@ -1133,7 +1191,13 @@ static const char *player_state_name(ft_player_state_t state)
 
 static const char *player_output_name(ft_player_output_t output)
 {
-    return output == FT_PLAYER_OUTPUT_BT_A2DP ? "bt" : "speaker";
+    switch (output)
+    {
+    case FT_PLAYER_OUTPUT_BT_A2DP: return "bt";
+    case FT_PLAYER_OUTPUT_FPGA_I2S: return "fpga";
+    case FT_PLAYER_OUTPUT_SMARTIO_I2S: return "smartio";
+    default: return "speaker";
+    }
 }
 
 static int feather_player(int argc, char **argv)
@@ -1143,7 +1207,7 @@ static int feather_player(int argc, char **argv)
     int result = RT_EOK;
     if (argc < 2)
     {
-        rt_kprintf("usage: feather_player scan|list|dir [path]|loop <0|1>|output speaker|bt|status|play <index>|pause|resume|stop\n");
+        rt_kprintf("usage: feather_player scan|list|dir [path]|loop <0|1>|output speaker|fpga|smartio|bt|status|play <index>|pause|resume|stop\n");
         return -RT_EINVAL;
     }
     if (strcmp(argv[1], "scan") == 0)
@@ -1183,7 +1247,15 @@ static int feather_player(int argc, char **argv)
     {
         ft_player_output_t output;
         if (strcmp(argv[2], "bt") == 0) output = FT_PLAYER_OUTPUT_BT_A2DP;
-        else if (strcmp(argv[2], "speaker") == 0) output = FT_PLAYER_OUTPUT_SPEAKER;
+        else if (strcmp(argv[2], "fpga") == 0 ||
+                 strcmp(argv[2], "sound1") == 0)
+            output = FT_PLAYER_OUTPUT_FPGA_I2S;
+        else if (strcmp(argv[2], "smartio") == 0 ||
+                 strcmp(argv[2], "sound2") == 0)
+            output = FT_PLAYER_OUTPUT_SMARTIO_I2S;
+        else if (strcmp(argv[2], "speaker") == 0 ||
+                 strcmp(argv[2], "sound0") == 0)
+            output = FT_PLAYER_OUTPUT_SPEAKER;
         else return -RT_EINVAL;
         result = ft_player_set_output(output);
     }

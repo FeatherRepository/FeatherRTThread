@@ -26,6 +26,7 @@ typedef struct
     uint32_t audio_output_sample_rate;
     uint8_t audio_output_sample_bits;
     uint8_t audio_output_channels;
+    uint8_t audio_output_device;
     char wallpaper_path[FT_PREFERENCES_STORE_WALLPAPER_PATH_MAX];
 } ft_preferences_store_payload_t;
 

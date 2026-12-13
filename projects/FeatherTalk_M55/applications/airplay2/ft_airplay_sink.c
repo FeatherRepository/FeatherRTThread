@@ -21,7 +21,7 @@ int ft_ap_sink_open(uint32_t rate, uint8_t bits, uint8_t channels)
     if (!ft_audio_output_format_supported(rate, bits, channels)) return -RT_EINVAL;
     rt_mutex_take(&s_lock, RT_WAITING_FOREVER);
     if (s_device) { result = -RT_EBUSY; goto done; }
-    device = rt_device_find("sound0");
+    device = rt_device_find(ft_audio_get_output_device_name());
     if (!device) { result = -RT_ENOSYS; goto done; }
     result = ft_audio_claim_output(FT_AUDIO_OUTPUT_OWNER_AIRPLAY2);
     if (result != RT_EOK) goto done;

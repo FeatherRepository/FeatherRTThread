@@ -178,7 +178,8 @@ bool ft_preferences_store_payload_valid(
         (payload->audio_output_sample_bits != 16U &&
          payload->audio_output_sample_bits != 24U) ||
         (payload->audio_output_channels != 1U &&
-         payload->audio_output_channels != 2U))
+         payload->audio_output_channels != 2U) ||
+        payload->audio_output_device > 2U)
         return false;
 
     terminator = (const char *)memchr(payload->wallpaper_path, '\0',
@@ -216,6 +217,7 @@ static bool payload_equal(const ft_preferences_store_payload_t *left,
            left->audio_output_sample_rate == right->audio_output_sample_rate &&
            left->audio_output_sample_bits == right->audio_output_sample_bits &&
            left->audio_output_channels == right->audio_output_channels &&
+           left->audio_output_device == right->audio_output_device &&
            strcmp(left->wallpaper_path, right->wallpaper_path) == 0;
 }
 
@@ -237,6 +239,8 @@ static void serialize_record(const ft_preferences_store_payload_t *payload,
     record[20] = sample_rate_code(payload->audio_output_sample_rate);
     record[21] = payload->audio_output_sample_bits;
     record[22] = payload->audio_output_channels;
+    /* Zero in schema-1 records selects the historical onboard sound0. */
+    record[23] = payload->audio_output_device;
 
     put_u32_le(data + 0U, payload->accent_rgb);
     data[4] = payload->tile_opa;
@@ -290,6 +294,7 @@ static int deserialize_record(const uint8_t record[FT_PREF_STORE_RECORD_SIZE],
         FT_PREF_DEFAULT_AUDIO_OUTPUT_SAMPLE_BITS : record[21];
     payload->audio_output_channels = record[22] == 0U ?
         FT_PREF_DEFAULT_AUDIO_OUTPUT_CHANNELS : record[22];
+    payload->audio_output_device = record[23];
     memcpy(payload->wallpaper_path, data + 12U,
            FT_PREFERENCES_STORE_WALLPAPER_PATH_MAX);
     if (!ft_preferences_store_payload_valid(payload)) return -RT_ERROR;

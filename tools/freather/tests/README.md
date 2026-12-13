@@ -92,22 +92,41 @@ headphone.
 
 ## Local player output routing
 
-The media page can send local WAV/MP3 playback either to the onboard speaker
-or to a connected A2DP Source headphone. The UI path is `Media -> Output
-device`; the console exposes the same switch:
+The media page can send local WAV/MP3 playback to the onboard speaker, the
+SPI-to-I2S external DAC, or a connected A2DP Source headphone. The UI path is
+`Media -> Output device`; the console exposes the same switch:
 
 ```text
+feather_audio_status
+feather_audio_output fpga
 feather_player status
 feather_player output speaker
+feather_player output fpga
 feather_player output bt
 feather_player status
+ft_fpga_audio status
 ft_sbc_enc_stats
 ```
 
 `feather_player status` must report the selected output and any stream error.
+`output speaker` selects `sound0`; `output fpga` selects `sound1`, converts the
+track to 96 kHz/24-bit stereo, and restarts a playing track without changing
+its pause/play state. `ft_fpga_audio status` must show increasing frame/burst
+counters during FPGA playback. `feather_audio_output onboard` selects sound0
+for other system clients without changing the media-specific Bluetooth route.
+
 `output bt` is rejected by the UI when no headphone is connected; on the
 console it blocks for at most two seconds waiting for the SBC encoder and then
 enters the `error` state. With a headphone connected and a track playing,
 `ft_sbc_enc_stats` must show `active=1`, growing `frames`, and a non-zero
-`ring2 used`. Switching back to `speaker` restarts the current track on
-`sound0` without changing pause/play state.
+`ring2 used`. Real FPGA/DAC and headphone listening tests still require the
+corresponding external hardware.
+
+## Host-side sound1 PCM adapter test
+
+`test_fpga_audio_device.c` compiles the production
+`feathertalk_fpga_audio_device.c` with the small mocks in `fpga_stubs/`. It
+verifies packed S16/S24 conversion, mono duplication, 16/48/96 kHz resampling,
+software volume, device registration and frame alignment without requiring the
+FPGA board. The test also guards the exact-phase accumulator against the former
+16-to-96 kHz extra-frame/underflow defect.

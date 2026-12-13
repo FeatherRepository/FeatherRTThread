@@ -11,6 +11,7 @@
 #include <feathertalk/ipc_protocol.h>
 
 #include "feathertalk_ipc.h"
+#include "feathertalk_audio.h"
 #include "feathertalk_player.h"
 #include "feathertalk_wifi.h"
 #include "bt_audio/bt_source_route.h"
@@ -816,6 +817,10 @@ static int feather_bt_source(int argc, char **argv)
         else return -1;
         (void)ft_player_set_output(input == FT_BT_SOURCE_INPUT_PLAYER ?
                                    FT_PLAYER_OUTPUT_BT_A2DP :
+                                   ft_audio_get_output_device() == FT_AUDIO_OUTPUT_FPGA_I2S ?
+                                   FT_PLAYER_OUTPUT_FPGA_I2S :
+                                   ft_audio_get_output_device() == FT_AUDIO_OUTPUT_SMARTIO_I2S ?
+                                   FT_PLAYER_OUTPUT_SMARTIO_I2S :
                                    FT_PLAYER_OUTPUT_SPEAKER);
         ft_bt_source_input_set(input);
         rt_kprintf("bt source input %s (player output %s)\n", argv[2],

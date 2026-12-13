@@ -27,7 +27,9 @@ typedef enum
 typedef enum
 {
     FT_PLAYER_OUTPUT_SPEAKER = 0,
-    FT_PLAYER_OUTPUT_BT_A2DP
+    FT_PLAYER_OUTPUT_BT_A2DP,
+    FT_PLAYER_OUTPUT_FPGA_I2S,
+    FT_PLAYER_OUTPUT_SMARTIO_I2S
 } ft_player_output_t;
 
 typedef struct

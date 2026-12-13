@@ -1791,7 +1791,7 @@ static int kws_push_stat(void)
  * 由驱动按 16kHz 消费——所以线程不需要自己定时，节奏是硬件给的。 */
 static void play_once(void)
 {
-    rt_device_t dev = rt_device_find("sound0");
+    rt_device_t dev = rt_device_find(ft_audio_get_output_device_name());
     ft_audio_status_t st;
     uint32_t rate = KWS_PLAY_SR, bits = 16U, ch = 1U;
     int total = s_play_len;

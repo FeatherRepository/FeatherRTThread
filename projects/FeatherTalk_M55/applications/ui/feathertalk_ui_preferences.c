@@ -34,6 +34,7 @@ static void preferences_defaults(ft_ui_preferences_t *preferences)
     preferences->audio_output_sample_rate = FT_DEFAULT_AUDIO_OUTPUT_SAMPLE_RATE;
     preferences->audio_output_sample_bits = FT_DEFAULT_AUDIO_OUTPUT_SAMPLE_BITS;
     preferences->audio_output_channels = FT_DEFAULT_AUDIO_OUTPUT_CHANNELS;
+    preferences->audio_output_device = FT_AUDIO_OUTPUT_ONBOARD;
     preferences->revision = 1U;
 }
 
@@ -52,6 +53,7 @@ static void preferences_to_payload(const ft_ui_preferences_t *preferences,
     payload->audio_output_sample_rate = preferences->audio_output_sample_rate;
     payload->audio_output_sample_bits = preferences->audio_output_sample_bits;
     payload->audio_output_channels = preferences->audio_output_channels;
+    payload->audio_output_device = preferences->audio_output_device;
     rt_strncpy(payload->wallpaper_path, preferences->wallpaper_path,
                sizeof(payload->wallpaper_path) - 1U);
 }
@@ -71,6 +73,7 @@ static void preferences_from_payload(const ft_preferences_store_payload_t *paylo
     preferences->audio_output_sample_rate = payload->audio_output_sample_rate;
     preferences->audio_output_sample_bits = payload->audio_output_sample_bits;
     preferences->audio_output_channels = payload->audio_output_channels;
+    preferences->audio_output_device = payload->audio_output_device;
     rt_strncpy(preferences->wallpaper_path, payload->wallpaper_path,
                sizeof(preferences->wallpaper_path) - 1U);
     preferences->revision = 1U;
@@ -131,6 +134,11 @@ static void apply_preferences(void)
     s_wallpaper_media_known = true;
     ft_ui_set_page_wallpaper(s_wallpaper_media_ready ?
                              s_preferences.wallpaper_path : RT_NULL);
+    /* The stored device is the desired one. If it is not available yet, keep
+     * it so the next apply (or reboot) can select it; only the live system
+     * selection falls back to the working device. */
+    (void)ft_audio_select_output((ft_audio_output_device_t)
+                                  s_preferences.audio_output_device);
     (void)ft_audio_set_output_format(s_preferences.audio_output_sample_rate,
                                      s_preferences.audio_output_sample_bits,
                                      s_preferences.audio_output_channels);
@@ -230,6 +238,31 @@ void ft_preferences_set_language(ft_language_t language)
     ft_pages_apply_preferences();
     ft_ui_preferences_changed();
     persist_preferences();
+}
+
+int ft_preferences_set_audio_output_device(uint8_t device)
+{
+    int result;
+
+    if (device > FT_AUDIO_OUTPUT_SMARTIO_I2S) return -RT_EINVAL;
+    result = ft_audio_select_output((ft_audio_output_device_t)device);
+    if (result != RT_EOK) return result;
+    if (s_preferences.audio_output_device == device) return RT_EOK;
+    s_preferences.audio_output_device = device;
+    s_preferences.revision++;
+    (void)ft_audio_set_output_volume(s_preferences.audio_output_volume);
+    persist_preferences();
+    return RT_EOK;
+}
+
+int ft_preferences_sync_audio_output_device(uint8_t device)
+{
+    if (device > FT_AUDIO_OUTPUT_SMARTIO_I2S) return -RT_EINVAL;
+    if (s_preferences.audio_output_device == device) return RT_EOK;
+    s_preferences.audio_output_device = device;
+    s_preferences.revision++;
+    persist_preferences();
+    return RT_EOK;
 }
 
 int ft_preferences_set_audio_output_volume(uint8_t volume)

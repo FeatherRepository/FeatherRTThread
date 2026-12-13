@@ -16,6 +16,7 @@ int rt_device_open(rt_device_t d, int f) { (void)d; (void)f; return fail_open ? 
 int rt_device_close(rt_device_t d) { (void)d; return fail_close ? -RT_EIO : 0; }
 size_t rt_device_write(rt_device_t d, int p, const void *b, size_t n)
 { (void)d; (void)p; (void)b; ++writes; return n; }
+const char *ft_audio_get_output_device_name(void) { return "sound0"; }
 bool ft_audio_output_format_supported(uint32_t r, uint8_t b, uint8_t c)
 { return r==48000 && b==16 && c==2; }
 int ft_audio_set_output_format(uint32_t r, uint8_t b, uint8_t c)

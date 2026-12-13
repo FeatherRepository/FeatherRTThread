@@ -431,9 +431,16 @@
 #define FEATHERTALK_USING_FLASH_STORAGE
 #define FEATHERTALK_USING_USB_MSC
 #define FEATHERTALK_USING_USB_UAC
-/* External SPI-to-I2S FPGA bridge is opt-in.  LE Audio validation owns
- * sound0/ES8388 so decoded LC3 plays through the board speaker by default. */
-/* #define FEATHERTALK_USING_FPGA_AUDIO_BRIDGE */
+/* External SPI-to-I2S FPGA bridge registers the independent sound1 output.
+ * sound0/ES8388 remains the default until the user selects FPGA-I2S.
+ * Temporarily disabled: the FPGA bridge is not built or compiled, so the
+ * product only has the two SoC based outputs (sound0 and sound2). */
+#if 0
+#define FEATHERTALK_USING_FPGA_AUDIO_BRIDGE
+#endif
+/* SoC-native SPI-to-I2S route: an SCB SPI serializer plus the port 11 Smart
+ * I/O instance produce I2S directly on the chip. Registers sound2. */
+#define FEATHERTALK_USING_SMARTIO_I2S
 #define BSP_LVGL_DRAW_BUF_LINES 800
 /* end of Onboard Peripheral Drivers */
 

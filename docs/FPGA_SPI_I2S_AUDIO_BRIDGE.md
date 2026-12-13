@@ -1,14 +1,16 @@
 # FPGA SPI to I2S external-DAC bridge
 
-Current default (2026-09-13): FEATHERTALK_USING_FPGA_AUDIO_BRIDGE is
-disabled in FeatherTalk_M55/rtconfig.h. The driver is retained as an opt-in
-prototype. LE Audio playback uses sound0/ES8388. Historical bring-up notes
-below do not imply the external DAC path is enabled in this release.
+Current integration: `FEATHERTALK_USING_FPGA_AUDIO_BRIDGE` is enabled in
+`FeatherTalk_M55/rtconfig.h`. The bridge registers `sound1` alongside the
+onboard `sound0`/ES8388 device. `sound0` remains the default after reset; the
+user can select `sound1` at runtime in Audio Settings, Media, USB Audio, or MSH.
 
 This document defines the M55-side interface for the Tang Nano 1K SPI to I2S
-prototype.  The M55 driver is deliberately separate from `sound0`/ES8388:
-the on-board codec remains usable, while an application selects the external
-DAC by calling `ft_fpga_audio_bridge_write_s24le()`.
+bridge. The low-level `ft_fpga_audio_bridge_write_s24le()` API remains available
+for transport tests. Normal audio clients open `sound1` through the same
+RT-Thread device API used for `sound0`; the `sound1` adapter converts logical
+16/24-bit, mono/stereo, 16/24/48/96 kHz PCM to the bridge's fixed physical
+format and applies software volume.
 
 ## E84 to Tang Nano wiring
 
@@ -68,6 +70,39 @@ bring-up, not a final low-jitter HiFi clock architecture. A final DAC board
 should use an audio XO / clock generator appropriate to the 44.1 kHz and
 48 kHz sample-rate families.
 
+## Variant: drive the on-board ES8388 instead of an external DAC
+
+The baseboard already routes the SoC's TDM0 I2S lines to its ES8388 codec
+through four series 0 Ω resistors (R1~R4 on the baseboard, per
+`docs/board/PSOC-Edge-E84/Edgi-Talk_原理图分析.md` §9):
+
+| SoC pin | Net | ES8388 pin |
+|---|---|---|
+| P21.1 | I2S_TX_SD | DSDIN |
+| P21.2 | I2S_TX_SCK | SCLK |
+| P21.3 | I2S_TX_MCK | MCLK |
+| P12.3 | I2S_TX_FSYNC | LRCK |
+
+To let the FPGA drive that codec instead of the SoC:
+
+1. Remove R1~R4 on the baseboard.
+2. Bridge the same four ES8388 pins to the Tang Nano I2S outputs
+   (`i2s_bclk` / `i2s_lrck` / `i2s_sdout` / `i2s_mclk`).
+3. The FPGA then becomes the I2S master and the ES8388 its slave. The ES8388
+   I2C control bus (P8.0/P8.1) is unaffected, so codec configuration does not
+   change.
+
+This reuses the same `sound1` driver and the same UI selection; only the
+physical termination differs. The ES8388 must be reconfigured for slave mode
+and the expected MCLK/BCLK ratio, so the codec register settings differ from
+the TDM0 path. The MD8002 amplifier and speaker need no change.
+
+Note that `sound0` must not be opened while the FPGA drives the codec: the
+SoC's TDM0 pins are disconnected from the codec by this change, so TDM0
+output goes nowhere, but its clocks still run. See
+`docs/PSE84_SPI_TO_I2S_ROUTES.md` for why the SoC cannot perform this
+conversion itself.
+
 ## Wire protocol and flow control
 
 - SPI master: E84 M55 SCB9 (`spi1`), mode 0, MSB-first, 8-bit words, 12 MHz.
@@ -87,35 +122,70 @@ Older FPGA images that drive READY as `!fifo_full` must be rebuilt before
 continuous audio is tested, otherwise a multi-frame SPI burst can overrun the
 last few FIFO slots.
 
-## SDK integration and initial test
+## SDK integration and playback
 
-`projects/FeatherTalk_M55/rtconfig.h` enables `RT_USING_SPI`, `BSP_USING_SPI`
-and `BSP_USING_SPI1`.  The independent driver lives under
-`applications/fpga_audio_bridge/` and attaches `fpgai2s` to `spi1` at boot.
+`projects/FeatherTalk_M55/rtconfig.h` enables `RT_USING_SPI`, `BSP_USING_SPI`,
+`BSP_USING_SPI1` and `FEATHERTALK_USING_FPGA_AUDIO_BRIDGE`. The driver lives
+under `applications/fpga_audio_bridge/`, attaches `fpgai2s` to `spi1`, and
+registers the standard output device `sound1` at boot.
 
-With `FEATHERTALK_USING_USB_UAC` and `FEATHERTALK_USING_FPGA_AUDIO_BRIDGE`
-enabled, this M55 profile boots directly as a USB Audio Class 2 device.  Its
-speaker terminal is intentionally fixed to 96,000 Hz, packed signed 24-bit,
-two channels; there is no host-visible 16-bit or alternate sample-rate mode.
-USB OUT data is delivered directly to `ft_fpga_audio_bridge_write_s24le()` and
-never opens `sound0` or reconfigures ES8388.  The UAC capture terminal remains
-the independent `mic0` path at 16 kHz/16-bit stereo.
+The two local outputs are peers:
 
-After loading the matching FPGA image and connecting the wires, use MSH:
+| Device | Physical path | Logical PCM interface | Default |
+|---|---|---|---|
+| `sound0` | SoC I2S/TDM -> ES8388 -> MD8002 | 16/24-bit, mono/stereo, 16/24/48/96 kHz | Yes |
+| `sound1` | SoC SPI1 -> FPGA -> I2S -> PCM5102A | Same logical interface; converted to 96 kHz/24-bit stereo | No |
+
+The system output owner arbitrates streaming clients as before. Local WAV/MP3,
+USB UAC, A2DP Sink, LE Audio, AirPlay2 and KWS playback all resolve the selected
+output at stream open instead of hard-coding `sound0`. Switching an active local
+media track closes the old stream before selecting the other device. Other
+clients must be stopped before changing the system output.
+
+### UI playback
+
+- **Settings > Audio**: select either `Onboard speaker` or
+  `SPI-to-I2S external DAC`, then open its properties. The FPGA page shows the
+  logical input format, software volume and fixed physical output format.
+- **Media**: choose `Speaker`, `FPGA DAC`, or `Bluetooth`, then play a WAV/MP3.
+  The FPGA selection is persistent through the UI preference store.
+- **Settings > USB > USB Audio**: select `sound1` before starting host playback.
+  UAC exposes 16/24/48/96 kHz, 16-bit stereo input to the device; `sound1`
+  resamples and expands that stream to 96 kHz/24-bit stereo. The UAC capture
+  terminal remains the independent `mic0` path at 16 kHz/16-bit stereo.
+
+### MSH playback and transport test
+
+After loading the matching FPGA image and connecting the wires:
 
 ```text
 msh /> ft_fpga_audio status
 msh /> ft_fpga_audio tone 3
-msh /> feather_usb status
+msh /> feather_audio_output fpga
+msh /> feather_audio_status
+msh /> feather_player scan
+msh /> feather_player list
+msh /> feather_player output fpga
+msh /> feather_player play 0
+msh /> feather_player status
 ```
 
-`status` must show `READY=high`.  `tone 3` streams a 1 kHz stereo 24-bit test
-tone for three seconds; it is a transport/DAC test, not a mixer or a new
-default output selection.  `feather_usb status` must report `function=audio`
-and `UAC2 out: 96000 Hz 24-bit 2-ch`; after the host starts playback,
-`host->device` and the FPGA bridge frame counters must increase together.
+Use `feather_audio_output onboard` or `feather_player output speaker` to return
+to ES8388. `feather_player output bt` still selects the independent Bluetooth
+A2DP Source route. `ft_fpga_audio tone 3` bypasses the system selector and sends
+a three-second 1 kHz S24_LE test tone directly through the bridge; it is a
+transport/DAC test, not a mixer or default-output operation.
+
+`ft_fpga_audio status` should show `READY=high` while idle. During playback its
+frame and burst counters must increase. `feather_audio_status` reports both the
+selected logical device and the FPGA transport state. For USB playback,
+`feather_usb status` reports the negotiated UAC input format; the host-to-device
+byte counter and FPGA frame counter must both advance.
 
 ## 2026-09-05 FPGA-UAC bring-up image
+
+These are historical notes for the former compile-time direct-UAC prototype,
+not the current runtime-selectable `sound1` integration.
 
 - M55 was rebuilt successfully after enabling the direct UAC output path.
   The programmed `projects/FeatherTalk_M55/rtthread.hex` SHA-256 is

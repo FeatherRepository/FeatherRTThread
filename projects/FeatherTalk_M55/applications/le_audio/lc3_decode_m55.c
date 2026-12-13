@@ -241,7 +241,15 @@ rt_free(s_dec_mem);
 
     /* 设备保活: 首场 claim+open, 之后场次直接复用 (close/open 循环在
      * 框架 _aduio_replay_stop 的 completion 等待上有快速切换竞态)。
-     * 流结束只 release claim, 设备保持 open。 */
+     * 流结束只 release claim, 设备保持 open；若用户切换了系统输出，则先关闭
+     * 旧设备，避免下一场 LC3 仍写入上一个 sound 设备。 */
+    if (s_sound_open && s_sound_dev != RT_NULL &&
+        s_sound_dev != rt_device_find(ft_audio_get_output_device_name()))
+    {
+        rt_device_close(s_sound_dev);
+        s_sound_dev = RT_NULL;
+        s_sound_open = RT_FALSE;
+    }
     s_claim_ok = (ft_audio_claim_output(FT_AUDIO_OUTPUT_OWNER_BT_LE_AUDIO) == RT_EOK);
     if (!s_sound_open)
     {
@@ -250,7 +258,7 @@ rt_free(s_dec_mem);
             int fmt_result = ft_audio_set_output_format(48000U, 16U, 2U);
             if (fmt_result == RT_EOK)
             {
-                s_sound_dev = rt_device_find("sound0");
+                s_sound_dev = rt_device_find(ft_audio_get_output_device_name());
                 if (s_sound_dev != RT_NULL)
                 {
                     int open_result =

@@ -121,6 +121,7 @@ typedef struct
     uint32_t audio_output_sample_rate;
     uint8_t audio_output_sample_bits;
     uint8_t audio_output_channels;
+    uint8_t audio_output_device;
     char wallpaper_path[256];
     uint32_t revision;
 } ft_ui_preferences_t;
@@ -223,6 +224,8 @@ int ft_preferences_flush(void);
 void ft_preferences_set_24_hour(bool enabled);
 void ft_preferences_set_timezone(int16_t offset_minutes);
 void ft_preferences_set_language(ft_language_t language);
+int ft_preferences_set_audio_output_device(uint8_t device);
+int ft_preferences_sync_audio_output_device(uint8_t device);
 int ft_preferences_set_audio_output_volume(uint8_t volume);
 int ft_preferences_set_audio_input_gain(uint8_t gain);
 int ft_preferences_set_audio_output_format(uint32_t sample_rate,

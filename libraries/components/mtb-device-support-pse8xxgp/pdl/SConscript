@@ -117,6 +117,10 @@ if GetDepend(['RT_USING_WDT']):
 if GetDepend(['RT_USING_HWTIMER']):
     src += ['drivers/source/cy_tcpwm_counter.c']
 
+if GetDepend(['FEATHERTALK_USING_SMARTIO_I2S']):
+    src += ['drivers/source/cy_smartio.c']
+    src += ['drivers/source/cy_tcpwm_counter.c']
+
 if GetDepend(['RT_USING_AUDIO']):
     src += ['drivers/source/cy_tdm.c']
     src += ['drivers/source/cy_pdm_pcm_v2.c']

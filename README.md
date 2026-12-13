@@ -50,7 +50,7 @@ FeatherTalk is not another single-peripheral or single-stack demo; it addresses 
 
 1. **Dual-core RT-Thread productization**: M33 owns startup, Bluetooth, radio resources, and cross-core services; M55 owns UI, audio, USB, storage, and Wi-Fi, coordinated through a versioned IPC and shared SRAM.
 2. **LVGL 9.2 + VG-Lite frame batching**: LVGL draw tasks are collected per frame and encoded into a VG-Lite command stream; two RGB565 framebuffers serve both rendering and DC scanout.
-3. **Cross-core audio data plane**: bidirectional shared-SRAM rings with doorbells carry SBC/LC3 frames, format, and state; `sound0` arbitrates local playback, UAC, A2DP Sink, LE Audio, and AirPlay2 through an owner interface.
+3. **Cross-core audio data plane and dual local outputs**: bidirectional shared-SRAM rings with doorbells carry SBC/LC3 frames, format, and state; an owner interface arbitrates local playback, UAC, A2DP Sink, LE Audio, and AirPlay2, with runtime selection between onboard `sound0` and SPI-to-I2S `sound1`.
 4. **Selectable A2DP Source input**: the encoder reads either the USB host UAC tap or the local-player tap, no longer fixed to USB. Local playback to Bluetooth uses a separate `player_bt_tap` and does not take `sound0`.
 5. **Radio coexistence**: Wi-Fi and Bluetooth have independent claims, state, reset, and error counters. A normal feature stop does not power down the other feature or their shared supply.
 6. **Shared-Flash guard**: while M55 erases the user Flash volume, a cross-core guard prevents M33 from executing stale cached code from the same SMIF device.
@@ -60,7 +60,7 @@ FeatherTalk is not another single-peripheral or single-stack demo; it addresses 
 
 - One bootable, interactive, programmable M33/M55 firmware set.
 - 21 UI pages and 32 repeatable benchmark scenes covering home, search, settings, media, recorder, files, gallery, and Bluetooth.
-- A local music player with WAV/MP3, 3D cover flow, album art, and speaker/Bluetooth output selection.
+- A local music player with WAV/MP3, 3D cover flow, album art, and onboard-speaker/FPGA-DAC/Bluetooth output selection.
 - Classic Bluetooth A2DP Sink/Source, LE Audio unicast, Auracast broadcast source, pairing persistence, and scan/connect UI.
 - Bidirectional USB UAC, USB MSC, and USB-to-Bluetooth forwarding.
 - Wi-Fi scan/connect, TCP diagnostics, and an AirPlay2 research prototype.
@@ -85,7 +85,7 @@ FeatherTalk is not another single-peripheral or single-stack demo; it addresses 
 - MP3 uses minimp3; WAV supports 8/16/24/32-bit PCM and common sample rates.
 - 3D Cover Flow: enlarged center artwork, perspective side covers, reflections, and gradient masks, drawn through VG-Lite 2.5D acceleration.
 - Album-art sidecar files; play/pause, previous/next, progress, volume, and folder loop.
-- Output selection: **onboard speaker** or **Bluetooth headphones**. A2DP Source input selection: **USB audio** or **local player**.
+- Output selection: **onboard speaker**, **SPI-to-I2S external DAC (`sound1`)**, **SoC-native SPI+Smart I/O (`sound2`)**, or **Bluetooth headphones**. The three local outputs are peers and serve the same local audio clients. A2DP Source input selection: **USB audio** or **local player**.
 - Media page and Bluetooth settings stay in sync; switching to Bluetooth without a connected headset shows an explicit prompt.
 - Bluetooth output uses a dedicated 32 KB `player_bt_tap` ring; PCM is resampled to 48 kHz/16-bit/stereo before SBC encoding.
 
@@ -108,9 +108,9 @@ FeatherTalk is not another single-peripheral or single-stack demo; it addresses 
 
 ### 2.5 USB audio and storage
 
-- USB UAC speaker: host audio enters M55 and leaves through `sound0` to the onboard codec/amplifier.
+- USB UAC speaker: host audio enters M55 and leaves through the selected `sound0` onboard codec/amplifier or the `sound1` SPI-to-I2S external DAC with PCM conversion.
 - USB UAC microphone: onboard PDM microphone audio goes upstream to the USB host.
-- Dynamic sample-rate/bit-depth/channel negotiation and host/device clock-drift correction.
+- UAC output negotiates 16/24/48/96 kHz, 16-bit stereo with host/device clock-drift correction; `sound1` converts it to 96 kHz/24-bit for the external DAC.
 - USB MSC exposes the SD card or internal Flash user volume to a PC.
 - USB-to-Bluetooth forwarding can send UAC audio directly to an A2DP Source headset.
 
@@ -118,7 +118,7 @@ FeatherTalk is not another single-peripheral or single-stack demo; it addresses 
 
 - CYW5551x Wi-Fi over SDIO on M55; WHD + lwIP provide scan, connect, and TCP/IP.
 - Wi-Fi and Bluetooth start/stop independently with separate claims and error counters.
-- AirPlay2 research prototype: mDNS, RTSP/HTTP, HAP transient pairing, session/RTP encryption, ALAC/AAC-LC, type96/type103, and `sound0` output.
+- AirPlay2 research prototype: mDNS, RTSP/HTTP, HAP transient pairing, session/RTP encryption, ALAC/AAC-LC, type96/type103, and the selected local `sound0`/`sound1` output.
 - Without an AP, AirPlay2 waits and does not claim the audio device. Real-iPhone continuous playback and PTP synchronization remain to be accepted.
 
 ### 2.7 Local keyword spotting and NPU
@@ -142,7 +142,7 @@ FeatherTalk is not another single-peripheral or single-stack demo; it addresses 
 | Dual-core foundation | Boot flow, versioned IPC, heartbeat, cross-core audio ring, shared-Flash and radio resource management | Integrated; current image passes startup and basic IPC checks |
 | Product UI | Bilingual Shell, gestures, local playback, recorder, files, gallery, storage, settings, and Bluetooth pages | Integrated; UI, GPU, and navigation checks pass, with full interaction regression still required per release |
 | GPU and display | VG-Lite batching, dual-framebuffer direct scanout, backlight control, and benchmarks | Dedicated board results exist; current checks show no overflow or scanout timeout |
-| Local audio and USB | Local playback with speaker/Bluetooth output selection, selectable A2DP Source input, recording, bidirectional UAC, rate/clock calibration, USB MSC, and USB-to-Bluetooth forwarding | Developed with dedicated test records; still needs external USB-host and listening regression |
+| Local audio and USB | Local playback with onboard/FPGA-DAC/Bluetooth output selection, selectable A2DP Source input, recording, bidirectional UAC, rate/clock calibration, USB MSC, and USB-to-Bluetooth forwarding | Developed with dedicated test records; still needs external USB-host, FPGA/DAC, and listening regression |
 | Classic Bluetooth | BTstack, discoverability, SSP pairing, link-key persistence, A2DP Sink/Source, source selection, role switching, reconnect, and AVRCP | USB forwarding has end-to-end audio records; local-player A2DP Source has encode, negotiation, and output-switch paths, with real-headphone retest pending |
 | LE Audio | BAP Unicast Server, dual CIS, LC3, PACS/ASCS/CAS/TMAP/VCS, and LE bond persistence | Real phone connection and audio demonstrated; long-term continuity, more phones, and full compliance are not claimed |
 | Auracast | BIG/BIS broadcast source, periodic advertising, lifecycle, and unicast arbitration | BIG/BIS data path is implemented; two control start/stop cycles pass, with receiver listening still required |
@@ -152,7 +152,7 @@ FeatherTalk is not another single-peripheral or single-stack demo; it addresses 
 | Ethos-U55 NPU | Raw-register command streams, HyperRAM/Flash weight-read bandwidth benchmarks, and model-generation tools | Research and measurement tooling; not a completed local-LLM inference feature |
 | Build and diagnostics | Dual-core build, signed merge, OpenOCD program/verify, serial tools, PyOCD auxiliary path, and UI/radio/audio tests | Integrated and used for the current build and board checks |
 | Custom hardware | Core expansion architecture, pin allocation, USB+PMU daughterboards, and design constraints | Requirements/design stage only; not evidence of fabrication or validation |
-| SPI-to-I2S | FPGA audio-bridge design material and analysis of the SoC SPI + Smart I/O route | Not included in the integrated firmware; Smart I/O driver development has not started |
+| SPI-to-I2S | Tang Nano FPGA + PCM5102A (`sound1`) and the SoC-native SPI + Smart I/O route (`sound2`), both runtime selectable and peer UI entries | Both are in the integrated firmware and compiled by default; the `sound2` SCB-to-Smart-I/O-terminal routing still has to be applied with the Device Configurator ([change list](docs/PSE84_SMARTIO_I2S_CONFIG_CHANGES.md)). Target-FPGA, external DAC and jumper wiring still need board-level listening and long-duration regression |
 
 ---
 
@@ -234,7 +234,7 @@ The full device part number is `PSE846GPS2DBZC4A` (PSoC Edge E84 Consumer, EPC2,
 ```
 
 - **Display**: LVGL renders to an RGB565 framebuffer → DC8000Nano reads it → MIPI-DSI → 480×800 panel.
-- **Audio output**: local files/UAC/A2DP Sink/LE Audio/AirPlay2 → `sound0` → I2S/TDM → ES8388 → MD8002 → speaker.
+- **Audio output**: local files/UAC/A2DP Sink/LE Audio/AirPlay2 → selected `sound0` → I2S/TDM → ES8388 → MD8002 → speaker; or → selected `sound1` → SPI → FPGA → I2S → PCM5102A external DAC.
 - **Audio capture**: PDM microphone → M55 recorder/UAC microphone → USB host or WAV file.
 - **Bluetooth audio**: M33 BTstack ↔ HCI UART ↔ CYW5551x; A2DP/LE Audio frames cross to M55 through shared-SRAM rings.
 - **Wi-Fi**: M55 WHD + lwIP ↔ SDIO ↔ CYW5551x.
@@ -617,6 +617,8 @@ After recording, place the link or file in this section and note resolution, dur
 - [Edgi-Talk schematic analysis](docs/board/PSOC-Edge-E84/Edgi-Talk_原理图分析.md)
 - [PSE84 SoC/GPU/display and memory layout](docs/board/PSOC-Edge-E84/PSE84_SOC_GPU2D_zh.md)
 - [FPGA SPI-I2S audio-bridge design](docs/FPGA_SPI_I2S_AUDIO_BRIDGE.md)
+- [PSE84 native SPI-to-I2S route analysis (TDM1 / Smart I/O)](docs/PSE84_SPI_TO_I2S_ROUTES.md)
+- [PSE84 Smart I/O I2S Device Configurator change list](docs/PSE84_SMARTIO_I2S_CONFIG_CHANGES.md)
 - [PSE84 build, programming, and serial workflow](tools/freather/PSE84_WORKFLOW.md)
 
 Several documents preserve chronological debugging and interim results. Read their latest sections together with current code and the status table above; historical open items are not automatically the current state.

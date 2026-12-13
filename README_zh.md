@@ -50,7 +50,7 @@ FeatherTalk 的目标不是再写一个单个外设或单个协议栈的演示�
 
 1. **双核 RT-Thread 产品化**：M33 负责启动、蓝牙、无线资源与跨核服务，M55 负责 UI、音频、USB、存储和 Wi-Fi；两核通过版本化 IPC 和共享 SRAM 协作。
 2. **LVGL 9.2 + VG-Lite 整帧批处理**：LVGL draw task 按帧收集后编码为 VG-Lite 命令链，双 RGB565 framebuffer 同时承担渲染和 DC scanout，减少整帧复制。
-3. **跨核音频数据面**：双向共享 SRAM ring + doorbell，承载 SBC/LC3 帧、格式和状态；`sound0` 通过 owner 机制仲裁本地播放、UAC、A2DP Sink、LE Audio 和 AirPlay2。
+3. **跨核音频数据面与双本地输出**：双向共享 SRAM ring + doorbell 承载 SBC/LC3 帧、格式和状态；owner 机制仲裁本地播放、UAC、A2DP Sink、LE Audio 和 AirPlay2，输出可运行时选择板载 `sound0` 或 SPI→I2S `sound1`。
 4. **A2DP Source 音源可选**：编码器可从 USB 主机 UAC tap 或本地播放器 tap 二选一，不再固定绑定 USB；本地播放器到蓝牙耳机走独立 `player_bt_tap`，不占用 `sound0`。
 5. **无线共存管理**：Wi-Fi 与蓝牙各自拥有 claim、状态、复位和错误计数，普通功能开关不会切断另一功能或整组公共电源。
 6. **共享 Flash 保护**：M55 擦写用户 Flash 时通过跨核守卫避免 M33 继续执行同一 SMIF 设备上的旧缓存代码。
@@ -60,7 +60,7 @@ FeatherTalk 的目标不是再写一个单个外设或单个协议栈的演示�
 
 - 一套可启动、可交互、可烧录的 M33/M55 综合固件。
 - 21 个 UI 页面、32 个可重复基准场景，覆盖桌面、搜索、设置、媒体、录音、文件、图库、蓝牙等。
-- 本地音乐播放器支持 WAV/MP3、3D 封面流、专辑图、扬声器/蓝牙输出切换。
+- 本地音乐播放器支持 WAV/MP3、3D 封面流、专辑图、板载扬声器/FPGA 外部 DAC/蓝牙输出切换。
 - 经典蓝牙 A2DP Sink/Source、LE Audio 单播、Auracast 广播源、配对持久化和扫描/连接 UI。
 - 双向 USB UAC、USB MSC、USB 到蓝牙转发。
 - Wi-Fi 扫描/连接、TCP 诊断和 AirPlay2 研究原型。
@@ -85,7 +85,7 @@ FeatherTalk 的目标不是再写一个单个外设或单个协议栈的演示�
 - MP3 使用 minimp3 解码；WAV 支持 8/16/24/32-bit PCM 和常见采样率。
 - 3D Cover Flow 封面流：中心专辑放大、两侧透视、倒影和渐变遮罩，由 VG-Lite 2.5D 加速绘制。
 - 支持专辑图 sidecar 文件；播放、暂停、上一曲/下一曲、进度、音量和文件夹循环。
-- 输出设备可选 **板载扬声器** 或 **蓝牙耳机**；蓝牙 Source 音源可选 **USB 音频** 或 **本地播放器**。
+- 输出设备可选 **板载扬声器**、**SPI 转 I2S 外部 DAC（sound1）**、**SoC 自带 SPI+Smart I/O（sound2）** 或 **蓝牙耳机**；三条本地输出平级，支持相同的本地音频客户端。蓝牙 Source 音源可选 **USB 音频** 或 **本地播放器**。
 - 媒体页与蓝牙设置页的音源选择双向同步；未连接耳机时切换蓝牙输出会给出提示。
 - 蓝牙输出使用独立的 `player_bt_tap` 32 KB 环形缓冲，PCM 统一重采样到 48 kHz/16-bit/双声道再交给 SBC 编码。
 
@@ -108,9 +108,9 @@ FeatherTalk 的目标不是再写一个单个外设或单个协议栈的演示�
 
 ### 2.5 USB 音频与存储
 
-- USB UAC 扬声器：主机音频进入 M55，经 `sound0` 输出到板载 Codec/功放。
+- USB UAC 扬声器：主机音频进入 M55，经当前选择的 `sound0` 输出到板载 Codec/功放，或经 `sound1` 转换后输出到 SPI→I2S 外部 DAC。
 - USB UAC 麦克风：板载 PDM 麦克风音频上行到 USB 主机。
-- 动态采样率/位深/声道协商，以及主机与板端时钟漂移校准。
+- UAC 输出支持 16/24/48/96 kHz、16-bit 双声道协商，以及主机与板端时钟漂移校准；外部 DAC 在 `sound1` 中转换为 96 kHz/24-bit。
 - USB MSC：把 SD 卡或内置 Flash 用户盘暴露给 PC。
 - USB 到蓝牙转发：UAC 音频可直接转发到 A2DP Source 耳机。
 
@@ -118,7 +118,7 @@ FeatherTalk 的目标不是再写一个单个外设或单个协议栈的演示�
 
 - CYW5551x Wi-Fi 经 SDIO 接入 M55，WHD + lwIP 提供扫描、连接和 TCP/IP。
 - Wi-Fi 与蓝牙独立启停、独立 claim、独立错误计数；普通开关不切断另一功能。
-- AirPlay2 研究原型：mDNS、RTSP/HTTP、HAP transient 配对、会话/RTP 加密、ALAC/AAC-LC、type96/type103 和 `sound0` 输出。
+- AirPlay2 研究原型：mDNS、RTSP/HTTP、HAP transient 配对、会话/RTP 加密、ALAC/AAC-LC、type96/type103，以及当前 `sound0`/`sound1` 本地输出。
 - AirPlay2 在未连接 AP 时保持等待，不抢占音频设备；真实 iPhone 连续播放和 PTP 同步仍待验收。
 
 ### 2.7 本地语音唤醒与 NPU
@@ -142,7 +142,7 @@ FeatherTalk 的目标不是再写一个单个外设或单个协议栈的演示�
 | 双核基础 | 双核启动、版本化 IPC、心跳、跨核音频 ring、共享 Flash 和无线资源管理 | 已整合；当前镜像启动和 IPC 基础检查通过 |
 | 产品 UI | 中英文 Shell、滑动导航、本地播放、录音、文件、图库、存储、设置和蓝牙页面 | 已整合；UI 初始化、GPU 和导航检查通过，完整交互仍需随版本回归 |
 | GPU 与显示 | VG-Lite 批处理、双 framebuffer direct scanout、背光控制与性能基准 | 已有专项板测；当前基础状态无溢出和 scanout 超时 |
-| 本地音频与 USB | 本地播放（扬声器/蓝牙输出切换）、蓝牙 Source 音源可选、录音、双向 UAC、动态速率/时钟校准、USB MSC、USB 到蓝牙转发 | 功能已开发并有专项测试记录；仍需外部 USB 主机和试听回归 |
+| 本地音频与 USB | 本地播放（板载/FPGA DAC/蓝牙输出切换）、蓝牙 Source 音源可选、录音、双向 UAC、动态速率/时钟校准、USB MSC、USB 到蓝牙转发 | 功能已开发并有专项测试记录；仍需外部 USB 主机、FPGA/DAC 和试听回归 |
 | 经典蓝牙 | BTstack、可发现、SSP 配对、link key 持久化、A2DP Sink/Source、音源选择、角色切换、重连和 AVRCP | USB 转发已有端到端出声记录；本地播放器到 A2DP Source 已完成编码、协商和输出切换路径，真实耳机复测待完成 |
 | LE Audio | BAP Unicast Server、双 CIS、LC3、PACS/ASCS/CAS/TMAP/VCS、LE bond 持久化 | 已有真实手机连接与出声记录；长时连续性、更多手机和完整合规性未宣称完成 |
 | Auracast | BIG/BIS 广播源、周期广播、启停与单播互斥 | BIG/BIS 数据面已打通；综合镜像完成两轮控制启停，接收端试听仍待验收 |
@@ -152,7 +152,7 @@ FeatherTalk 的目标不是再写一个单个外设或单个协议栈的演示�
 | Ethos-U55 NPU | 裸寄存器命令流、HyperRAM/Flash 权重读带宽基准和模型生成工具 | 研究与性能测量工具，不代表本地大模型推理功能已经完成 |
 | 构建与诊断 | 双核构建、签名合并、OpenOCD 烧录校验、串口、PyOCD 辅助路径、UI/无线/音频测试 | 已整合并用于当前版本构建和上板验证 |
 | 自研硬件 | Core 扩展架构、接口分配、USB+PMU 子板和设计约束 | 需求与设计文档阶段，不等同于硬件已投产或验证 |
-| SPI 转 I2S | FPGA 音频桥设计资料；SoC SPI + Smart I/O 官方路线分析 | 未纳入当前综合固件；Smart I/O 驱动尚未开始开发 |
+| SPI 转 I2S | Tang Nano FPGA + PCM5102A（`sound1`）与 SoC 自带 SPI+Smart I/O（`sound2`），均支持运行时选择与 UI 平级 | 两路均已纳入综合固件并默认编译；`sound2` 的 SCB→Smart I/O 端子连线待用 Device Configurator 应用（见 [配置改动清单](docs/PSE84_SMARTIO_I2S_CONFIG_CHANGES.md)）。仍需目标 FPGA 图像、外部 DAC 与杜邦线跳线做板端出声/长时回归 |
 
 ---
 
@@ -234,7 +234,7 @@ FeatherTalk 的目标不是再写一个单个外设或单个协议栈的演示�
 ```
 
 - **显示**：LVGL 渲染到 RGB565 framebuffer → DC8000Nano 读取 → MIPI-DSI → 480×800 面板。
-- **音频输出**：本地文件/UAC/A2DP Sink/LE Audio/AirPlay2 → `sound0` → I2S/TDM → ES8388 → MD8002 → 扬声器。
+- **音频输出**：本地文件/UAC/A2DP Sink/LE Audio/AirPlay2 → 当前 `sound0` → I2S/TDM → ES8388 → MD8002 → 扬声器；或 → 当前 `sound1` → SPI → FPGA → I2S → PCM5102A 外部 DAC。
 - **音频上行**：PDM 麦克风 → M55 录音/UAC 麦克风 → USB 主机或 WAV 文件。
 - **蓝牙音频**：M33 BTstack ↔ HCI UART ↔ CYW5551x；A2DP/LE Audio 帧通过共享 SRAM ring 与 M55 交换。
 - **Wi-Fi**：M55 WHD + lwIP ↔ SDIO ↔ CYW5551x。
@@ -617,6 +617,8 @@ AirPlay2 目录保留上游许可证；FAAD2 的 GPL 条款和 AirPlay2 参考�
 - [Edgi-Talk 原理图分析](docs/board/PSOC-Edge-E84/Edgi-Talk_原理图分析.md)
 - [PSE84 SoC/GPU/显示与内存布局](docs/board/PSOC-Edge-E84/PSE84_SOC_GPU2D_zh.md)
 - [FPGA SPI-I2S 音频桥设计](docs/FPGA_SPI_I2S_AUDIO_BRIDGE.md)
+- [PSE84 SoC 自带 SPI→I2S 路线分析（TDM1 / Smart I/O）](docs/PSE84_SPI_TO_I2S_ROUTES.md)
+- [PSE84 Smart I/O I2S 的 Device Configurator 配置改动清单](docs/PSE84_SMARTIO_I2S_CONFIG_CHANGES.md)
 - [PSE84 构建、烧录与串口工作流](tools/freather/PSE84_WORKFLOW.md)
 
 部分文档按时间保留问题定位和阶段性结果；阅读时应以最新段落、当前代码和本 README 的状态表为准，不能把历史待办直接当作当前状态。

@@ -46,6 +46,10 @@ rt_err_t ft_fpga_audio_bridge_write_s24le(const rt_uint8_t *pcm,
 
 rt_err_t ft_fpga_audio_bridge_get_status(ft_fpga_audio_bridge_status_t *status);
 
+/* Register the standard sound1 PCM output. Logical input formats are converted
+ * to the fixed 96 kHz / 24-bit / stereo FPGA wire format by the device adapter. */
+rt_err_t ft_fpga_audio_device_register(void);
+
 #ifdef __cplusplus
 }
 #endif

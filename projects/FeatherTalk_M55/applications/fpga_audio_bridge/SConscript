@@ -5,7 +5,7 @@ src = Glob('*.c')
 
 group = DefineGroup('FeatherTalk FPGA audio bridge', src,
                     depend=['FEATHERTALK_USING_FPGA_AUDIO_BRIDGE',
-                            'BSP_USING_SPI'],
+                            'BSP_USING_SPI', 'RT_USING_AUDIO'],
                     CPPPATH=[cwd])
 
 Return('group')

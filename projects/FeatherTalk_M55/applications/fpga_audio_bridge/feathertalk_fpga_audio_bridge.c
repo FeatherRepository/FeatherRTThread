@@ -165,7 +165,7 @@ static int ft_fpga_audio_bridge_init(void)
     rt_kprintf("fpga-audio: %s mode0 %lu Hz, READY=%s\n",
                FT_FPGA_SPI_BUS, (unsigned long)FT_FPGA_SPI_HZ,
                s_status.ready ? "high" : "low");
-    return RT_EOK;
+    return ft_fpga_audio_device_register();
 }
 INIT_APP_EXPORT(ft_fpga_audio_bridge_init);
 

@@ -114,6 +114,7 @@ static void files_format_bytes(uint64_t bytes, char *text, size_t text_size);
 static void settings_time_language_refresh(void);
 static void settings_choice_refresh(lv_obj_t *button, bool selected);
 static void settings_audio_refresh(void);
+static void settings_usb_refresh(void);
 static void settings_usb_page_enter(void);
 static void settings_usb_page_leave(void);
 static void settings_storage_page_enter(void);
@@ -176,8 +177,8 @@ static const ft_settings_entry_t s_settings[FT_SETTINGS_COUNT] =
      "Backlight level and panel information", "screen pwm panel brightness display",
      "显示和亮度", "背光亮度与显示面板信息", "屏幕 背光 亮度 显示"},
     {FT_PAGE_SETTINGS_AUDIO, FT_ICON_AUDIO_SETTINGS, "Audio",
-     "Onboard speaker, microphones and levels", "audio sound speaker microphone volume gain",
-     "音频", "板载扬声器、麦克风和音量", "音频 声音 扬声器 麦克风 音量 增益"},
+     "Onboard/FPGA outputs, microphones and levels", "audio sound speaker fpga i2s microphone volume gain",
+     "音频", "板载/FPGA 输出、麦克风和音量", "音频 声音 扬声器 FPGA I2S 麦克风 音量 增益"},
     {FT_PAGE_SETTINGS_WIFI, FT_ICON_WIFI_SETTINGS, "Wi-Fi",
      "Wireless network state and signal", "wifi wlan wireless network signal",
      "Wi-Fi", "无线网络状态与信号", "无线 网络 信号"},
@@ -318,6 +319,14 @@ static lv_obj_t *s_audio_output_device;
 static lv_obj_t *s_audio_output_radio;
 static lv_obj_t *s_audio_output_list_status;
 static lv_obj_t *s_audio_output_list_details;
+static lv_obj_t *s_audio_fpga_output_device;
+static lv_obj_t *s_audio_fpga_output_radio;
+static lv_obj_t *s_audio_fpga_output_list_status;
+static lv_obj_t *s_audio_fpga_output_list_details;
+static lv_obj_t *s_audio_smartio_output_device;
+static lv_obj_t *s_audio_smartio_output_radio;
+static lv_obj_t *s_audio_smartio_output_list_status;
+static lv_obj_t *s_audio_smartio_output_list_details;
 static lv_obj_t *s_audio_input_device;
 static lv_obj_t *s_audio_input_radio;
 static lv_obj_t *s_audio_input_list_status;
@@ -362,7 +371,7 @@ static lv_obj_t *s_usb_function_details[2];
 static lv_obj_t *s_usb_function_property_buttons[2];
 static lv_obj_t *s_usb_enable_switch;
 static lv_obj_t *s_usb_enable_state_label;
-static lv_obj_t *s_usb_output_device_buttons[1];
+static lv_obj_t *s_usb_output_device_buttons[3];
 static lv_obj_t *s_usb_input_device_buttons[2];
 static lv_obj_t *s_usb_output_rate_buttons[FT_AUDIO_RATE_COUNT];
 static lv_obj_t *s_usb_output_bits_buttons[FT_AUDIO_BITS_COUNT];
@@ -424,7 +433,7 @@ static lv_obj_t *s_media_artist_label;
 static lv_obj_t *s_media_album_label;
 static lv_obj_t *s_media_progress_label;
 static lv_obj_t *s_media_progress_bar;
-static lv_obj_t *s_media_output_buttons[2];
+static lv_obj_t *s_media_output_buttons[4];
 static lv_obj_t *s_media_output_status;
 static lv_obj_t *s_media_volume;
 static lv_obj_t *s_media_directory_label;
@@ -1974,8 +1983,8 @@ static void settings_audio_format_clicked_cb(lv_event_t *event)
             result == -RT_EBUSY ?
                 ft_preferences_text("音频正在播放，请停止播放后重试。",
                                     "Audio is playing. Stop playback and try again.") :
-                ft_preferences_text("sound0 或 ES8388 没有接受该设置。",
-                                    "sound0 or ES8388 rejected this setting."));
+                ft_preferences_text("所选输出设备没有接受该设置。",
+                                    "The selected output rejected this setting."));
     settings_audio_refresh();
 }
 
@@ -2003,6 +2012,26 @@ static void settings_audio_radio_refresh(lv_obj_t *radio, bool selected,
     }
 }
 
+static void settings_audio_output_device_clicked_cb(lv_event_t *event)
+{
+    ft_audio_output_device_t device =
+        (ft_audio_output_device_t)(uintptr_t)lv_event_get_user_data(event);
+    int result = ft_preferences_set_audio_output_device((uint8_t)device);
+
+    if (result != RT_EOK)
+    {
+        feathertalk_ui_alert(
+            ft_preferences_text("无法切换输出设备", "Unable to switch output"),
+            result == -RT_EBUSY ?
+                ft_preferences_text("音频正在播放，请停止播放后重试。",
+                                    "Audio is playing. Stop playback and try again.") :
+                ft_preferences_text("所选输出设备尚未就绪。",
+                                    "The selected output device is not ready."));
+        return;
+    }
+    (void)ft_router_push(FT_PAGE_SETTINGS_AUDIO_OUTPUT);
+}
+
 static void settings_audio_device_clicked_cb(lv_event_t *event)
 {
     ft_page_id_t page_id =
@@ -2021,31 +2050,97 @@ static void settings_audio_device_clicked_cb(lv_event_t *event)
 static void settings_audio_refresh(void)
 {
     ft_audio_status_t status;
+    ft_audio_output_device_info_t onboard_info;
+    ft_audio_output_device_info_t fpga_info;
+    ft_audio_output_device_info_t smartio_info;
     char text[128];
     size_t i;
 
     (void)ft_audio_get_status(&status);
+    (void)ft_audio_get_output_device_info(FT_AUDIO_OUTPUT_ONBOARD,
+                                          &onboard_info);
+    (void)ft_audio_get_output_device_info(FT_AUDIO_OUTPUT_FPGA_I2S,
+                                          &fpga_info);
+    (void)ft_audio_get_output_device_info(FT_AUDIO_OUTPUT_SMARTIO_I2S,
+                                          &smartio_info);
     if (s_audio_output_device != RT_NULL &&
         lv_obj_is_valid(s_audio_output_device))
     {
-        if (status.output_ready)
+        if (onboard_info.ready)
             lv_obj_remove_state(s_audio_output_device, LV_STATE_DISABLED);
         else
             lv_obj_add_state(s_audio_output_device, LV_STATE_DISABLED);
     }
-    settings_audio_radio_refresh(s_audio_output_radio, status.output_ready,
-                                 status.output_ready);
+    settings_audio_radio_refresh(s_audio_output_radio, onboard_info.selected,
+                                 onboard_info.ready);
     if (s_audio_output_list_status != RT_NULL &&
         lv_obj_is_valid(s_audio_output_list_status))
-        lv_label_set_text(s_audio_output_list_status, status.output_ready ?
-            ft_preferences_text("已启用 · 默认设备", "Enabled · Default device") :
-            status.output_registered ?
+        lv_label_set_text(s_audio_output_list_status, onboard_info.ready ?
+            (onboard_info.selected ?
+                ft_preferences_text("已启用 · 默认设备", "Enabled · Default device") :
+                ft_preferences_text("已启用", "Enabled")) :
+            onboard_info.registered ?
             ft_preferences_text("已注册 · 初始化失败", "Registered · Initialization failed") :
             ft_preferences_text("不可用 · sound0 未注册", "Unavailable · sound0 missing"));
     if (s_audio_output_list_details != RT_NULL &&
         lv_obj_is_valid(s_audio_output_list_details))
         lv_label_set_text(s_audio_output_list_details,
                           "sound0 · ES8388 + MD8002");
+
+    if (s_audio_fpga_output_device != RT_NULL &&
+        lv_obj_is_valid(s_audio_fpga_output_device))
+    {
+        if (fpga_info.ready)
+            lv_obj_remove_state(s_audio_fpga_output_device, LV_STATE_DISABLED);
+        else
+            lv_obj_add_state(s_audio_fpga_output_device, LV_STATE_DISABLED);
+    }
+    settings_audio_radio_refresh(s_audio_fpga_output_radio, fpga_info.selected,
+                                 fpga_info.ready);
+    if (s_audio_fpga_output_list_status != RT_NULL &&
+        lv_obj_is_valid(s_audio_fpga_output_list_status))
+        lv_label_set_text(s_audio_fpga_output_list_status, fpga_info.ready ?
+            (fpga_info.selected ?
+                ft_preferences_text("已启用 · 默认设备", "Enabled · Default device") :
+                ft_preferences_text("已启用", "Enabled")) :
+            fpga_info.supported ?
+            ft_preferences_text("不可用 · SPI 桥未就绪", "Unavailable · SPI bridge not ready") :
+            ft_preferences_text("不可用 · 未编入固件", "Unavailable · Not built"));
+    if (s_audio_fpga_output_list_details != RT_NULL &&
+        lv_obj_is_valid(s_audio_fpga_output_list_details))
+    {
+        lv_snprintf(text, sizeof(text), "sound1 · FPGA + PCM5102A · READY=%s",
+                    fpga_info.transport_ready ? "HIGH" : "LOW");
+        lv_label_set_text(s_audio_fpga_output_list_details, text);
+    }
+
+    if (s_audio_smartio_output_device != RT_NULL &&
+        lv_obj_is_valid(s_audio_smartio_output_device))
+    {
+        if (smartio_info.ready)
+            lv_obj_remove_state(s_audio_smartio_output_device, LV_STATE_DISABLED);
+        else
+            lv_obj_add_state(s_audio_smartio_output_device, LV_STATE_DISABLED);
+    }
+    settings_audio_radio_refresh(s_audio_smartio_output_radio,
+                                 smartio_info.selected, smartio_info.ready);
+    if (s_audio_smartio_output_list_status != RT_NULL &&
+        lv_obj_is_valid(s_audio_smartio_output_list_status))
+        lv_label_set_text(s_audio_smartio_output_list_status, smartio_info.ready ?
+            (smartio_info.selected ?
+                ft_preferences_text("已启用 · 默认设备", "Enabled · Default device") :
+                ft_preferences_text("已启用", "Enabled")) :
+            smartio_info.supported ?
+            ft_preferences_text("不可用 · Smart I/O 未初始化",
+                                "Unavailable · Smart I/O not initialized") :
+            ft_preferences_text("不可用 · 未编入固件", "Unavailable · Not built"));
+    if (s_audio_smartio_output_list_details != RT_NULL &&
+        lv_obj_is_valid(s_audio_smartio_output_list_details))
+    {
+        lv_snprintf(text, sizeof(text), "sound2 · SPI + Smart I/O · %s",
+                    smartio_info.transport_ready ? "READY" : "IDLE");
+        lv_label_set_text(s_audio_smartio_output_list_details, text);
+    }
 
     if (s_audio_input_device != RT_NULL &&
         lv_obj_is_valid(s_audio_input_device))
@@ -2093,19 +2188,23 @@ static void settings_audio_refresh(void)
             ft_preferences_text("已注册 · 默认输出", "Registered · Default output") :
             status.output_registered ?
             ft_preferences_text("已注册 · 初始化失败", "Registered · Initialization failed") :
-            ft_preferences_text("不可用 · sound0 未注册", "Unavailable · sound0 missing"));
+            ft_preferences_text("不可用 · 输出设备未注册", "Unavailable · Output device missing"));
     if (s_audio_output_details != RT_NULL &&
         lv_obj_is_valid(s_audio_output_details))
     {
         if (status.output_ready)
             lv_snprintf(text, sizeof(text),
-                        "sound0 · ES8388 + MD8002 · %lu Hz · %u ch · %u bit",
+                        status.output_device == FT_AUDIO_OUTPUT_FPGA_I2S ?
+                            "sound1 · FPGA + PCM5102A · %lu Hz · %u ch · %u bit" :
+                        status.output_device == FT_AUDIO_OUTPUT_SMARTIO_I2S ?
+                            "sound2 · SPI + Smart I/O · %lu Hz · %u ch · %u bit" :
+                            "sound0 · ES8388 + MD8002 · %lu Hz · %u ch · %u bit",
                         (unsigned long)status.output_sample_rate,
                         status.output_channels, status.output_sample_bits);
         else
             lv_snprintf(text, sizeof(text), "%s",
-                        ft_preferences_text("ES8388 / 功放驱动未就绪",
-                                            "ES8388 / amplifier driver not ready"));
+                        ft_preferences_text("所选音频输出驱动未就绪",
+                                            "Selected audio output driver not ready"));
         lv_label_set_text(s_audio_output_details, text);
     }
     if (s_audio_output_value != RT_NULL &&
@@ -2239,7 +2338,8 @@ static lv_obj_t *settings_audio_create_device_row(
     lv_obj_t *parent, ft_icon_id_t icon_id, const char *title,
     lv_obj_t **row_slot, lv_obj_t **radio_slot,
     lv_obj_t **status_slot, lv_obj_t **details_slot,
-    ft_page_id_t properties_page, bool disabled)
+    ft_page_id_t properties_page,
+    ft_audio_output_device_t output_device, bool disabled)
 {
     lv_obj_t *row = lv_button_create(parent);
     lv_obj_t *radio;
@@ -2310,6 +2410,12 @@ static lv_obj_t *settings_audio_create_device_row(
         lv_obj_set_style_bg_color(row, lv_color_hex(0x101010), LV_PART_MAIN);
         lv_obj_add_flag(chevron, LV_OBJ_FLAG_HIDDEN);
         settings_audio_radio_refresh(radio, false, false);
+    }
+    else if (properties_page == FT_PAGE_SETTINGS_AUDIO_OUTPUT)
+    {
+        lv_obj_add_event_cb(row, settings_audio_output_device_clicked_cb,
+                            LV_EVENT_CLICKED,
+                            (void *)(uintptr_t)output_device);
     }
     else
     {
@@ -2523,7 +2629,22 @@ static lv_obj_t *create_settings_audio_page(lv_obj_t *parent)
         ft_preferences_text("板载扬声器", "Onboard speaker"),
         &s_audio_output_device, &s_audio_output_radio,
         &s_audio_output_list_status, &s_audio_output_list_details,
-        FT_PAGE_SETTINGS_AUDIO_OUTPUT, false);
+        FT_PAGE_SETTINGS_AUDIO_OUTPUT, FT_AUDIO_OUTPUT_ONBOARD, false);
+#ifdef FEATHERTALK_USING_FPGA_AUDIO_BRIDGE
+    (void)settings_audio_create_device_row(
+        page, FT_ICON_SPEAKER_DEVICE,
+        ft_preferences_text("SPI 转 I2S 外部 DAC", "SPI-to-I2S external DAC"),
+        &s_audio_fpga_output_device, &s_audio_fpga_output_radio,
+        &s_audio_fpga_output_list_status, &s_audio_fpga_output_list_details,
+        FT_PAGE_SETTINGS_AUDIO_OUTPUT, FT_AUDIO_OUTPUT_FPGA_I2S, false);
+#endif
+    (void)settings_audio_create_device_row(
+        page, FT_ICON_SPEAKER_DEVICE,
+        ft_preferences_text("SoC SPI 转 I2S", "SoC SPI-to-I2S"),
+        &s_audio_smartio_output_device, &s_audio_smartio_output_radio,
+        &s_audio_smartio_output_list_status,
+        &s_audio_smartio_output_list_details,
+        FT_PAGE_SETTINGS_AUDIO_OUTPUT, FT_AUDIO_OUTPUT_SMARTIO_I2S, false);
 
     caption = lv_label_create(page);
     lv_label_set_text(caption, ft_preferences_text("输入", "Input"));
@@ -2533,29 +2654,36 @@ static lv_obj_t *create_settings_audio_page(lv_obj_t *parent)
         ft_preferences_text("双 PDM 麦克风阵列", "Dual PDM microphone array"),
         &s_audio_input_device, &s_audio_input_radio,
         &s_audio_input_list_status, &s_audio_input_list_details,
-        FT_PAGE_SETTINGS_AUDIO_INPUT, false);
+        FT_PAGE_SETTINGS_AUDIO_INPUT, FT_AUDIO_OUTPUT_ONBOARD, false);
     (void)settings_audio_create_device_row(
         page, FT_ICON_ANALOG_MIC_DEVICE,
         ft_preferences_text("模拟麦克风前端", "Analog microphone front end"),
         RT_NULL, RT_NULL, &s_audio_analog_list_status, RT_NULL,
-        FT_PAGE_COUNT, true);
+        FT_PAGE_COUNT, FT_AUDIO_OUTPUT_ONBOARD, true);
     settings_audio_refresh();
     return page;
 }
 
 static lv_obj_t *create_settings_audio_output_page(lv_obj_t *parent)
 {
+    bool fpga = ft_audio_get_output_device() == FT_AUDIO_OUTPUT_FPGA_I2S;
     lv_obj_t *page = create_text_page(
         parent,
-        ft_preferences_text("音频 > 板载扬声器", "Audio > Onboard speaker"),
+        fpga ? ft_preferences_text("音频 > SPI 转 I2S 外部 DAC",
+                                   "Audio > SPI-to-I2S external DAC") :
+               ft_preferences_text("音频 > 板载扬声器", "Audio > Onboard speaker"),
         FT_ICON_SPEAKER_DEVICE,
-        ft_preferences_text("配置 sound0 的输出格式和音量。",
-                            "Configure the sound0 output format and volume."));
+        fpga ? ft_preferences_text("配置 sound1 的 PCM 输入格式和软件音量。",
+                                   "Configure sound1 PCM input format and software volume.") :
+               ft_preferences_text("配置 sound0 的输出格式和音量。",
+                                   "Configure the sound0 output format and volume."));
     lv_obj_t *caption;
 
     (void)settings_audio_create_device_card(
         page, FT_ICON_SPEAKER_DEVICE,
-        ft_preferences_text("板载扬声器", "Onboard speaker"),
+        fpga ? ft_preferences_text("SPI 转 I2S 外部 DAC",
+                                   "SPI-to-I2S external DAC") :
+               ft_preferences_text("板载扬声器", "Onboard speaker"),
         &s_audio_output_status, &s_audio_output_details, "", false);
     caption = lv_label_create(page);
     lv_label_set_text(caption, ft_preferences_text("输出设置", "Output settings"));
@@ -2563,7 +2691,10 @@ static lv_obj_t *create_settings_audio_output_page(lv_obj_t *parent)
     settings_audio_create_output_format_controls(page);
     (void)settings_audio_create_level_control(page, false);
     caption = lv_label_create(page);
-    lv_label_set_text(caption, ft_preferences_text(
+    lv_label_set_text(caption, fpga ? ft_preferences_text(
+        "输入 PCM 会重采样并转换为 96 kHz / 24-bit / 双声道，再经 SPI 发送到 FPGA；音量为软件调节。",
+        "Input PCM is resampled to 96 kHz / 24-bit stereo and sent over SPI; volume is applied in software.") :
+        ft_preferences_text(
         "单声道数据会复制到左右 DAC；板载功放最终驱动一个扬声器。",
         "Mono data is copied to both DAC channels; the onboard amplifier drives one speaker."));
     lv_obj_set_width(caption, lv_pct(100));
@@ -2646,6 +2777,10 @@ static void settings_bt_source_input_cb(lv_event_t *event)
     LV_UNUSED(event);
     (void)ft_player_set_output(input == FT_BT_SOURCE_INPUT_PLAYER ?
                                FT_PLAYER_OUTPUT_BT_A2DP :
+                               ft_audio_get_output_device() == FT_AUDIO_OUTPUT_FPGA_I2S ?
+                               FT_PLAYER_OUTPUT_FPGA_I2S :
+                               ft_audio_get_output_device() == FT_AUDIO_OUTPUT_SMARTIO_I2S ?
+                               FT_PLAYER_OUTPUT_SMARTIO_I2S :
                                FT_PLAYER_OUTPUT_SPEAKER);
     ft_bt_source_input_set(input);
     settings_bt_source_input_refresh(true);
@@ -4256,6 +4391,24 @@ static lv_obj_t *create_settings_storage_page(lv_obj_t *parent)
     return page;
 }
 
+static void settings_usb_output_device_cb(lv_event_t *event)
+{
+    ft_audio_output_device_t device =
+        (ft_audio_output_device_t)(uintptr_t)lv_event_get_user_data(event);
+    int result = ft_preferences_set_audio_output_device((uint8_t)device);
+
+    if (result != RT_EOK)
+        feathertalk_ui_alert(
+            ft_preferences_text("无法切换 USB 音频输出",
+                                "Unable to switch USB audio output"),
+            result == -RT_EBUSY ?
+                ft_preferences_text("请先在电脑上停止播放，再切换输出设备。",
+                                    "Stop host playback before switching output.") :
+                ft_preferences_text("所选输出设备尚未就绪。",
+                                    "The selected output device is not ready."));
+    settings_usb_refresh();
+}
+
 static void settings_usb_refresh(void)
 {
     ft_usb_status_t status;
@@ -4345,12 +4498,26 @@ static void settings_usb_refresh(void)
         else
             lv_obj_add_state(s_usb_function_buttons[1], LV_STATE_DISABLED);
     }
-    settings_choice_refresh(s_usb_output_device_buttons[0], true);
+    settings_choice_refresh(s_usb_output_device_buttons[0],
+                            audio.output_device == FT_AUDIO_OUTPUT_ONBOARD);
+    settings_choice_refresh(s_usb_output_device_buttons[1],
+                            audio.output_device == FT_AUDIO_OUTPUT_FPGA_I2S);
+    settings_choice_refresh(s_usb_output_device_buttons[2],
+                            audio.output_device == FT_AUDIO_OUTPUT_SMARTIO_I2S);
     settings_choice_refresh(s_usb_input_device_buttons[0], true);
     settings_choice_refresh(s_usb_input_device_buttons[1], false);
-    if (s_usb_output_device_buttons[0] != RT_NULL &&
-        lv_obj_is_valid(s_usb_output_device_buttons[0]))
-        lv_obj_add_state(s_usb_output_device_buttons[0], LV_STATE_DISABLED);
+    for (i = 0U; i < 3U; i++)
+    {
+        ft_audio_output_device_info_t info;
+        if (s_usb_output_device_buttons[i] == RT_NULL ||
+            !lv_obj_is_valid(s_usb_output_device_buttons[i]))
+            continue;
+        (void)ft_audio_get_output_device_info((ft_audio_output_device_t)i, &info);
+        if (info.ready)
+            lv_obj_remove_state(s_usb_output_device_buttons[i], LV_STATE_DISABLED);
+        else
+            lv_obj_add_state(s_usb_output_device_buttons[i], LV_STATE_DISABLED);
+    }
     if (s_usb_input_device_buttons[0] != RT_NULL &&
         lv_obj_is_valid(s_usb_input_device_buttons[0]))
         lv_obj_add_state(s_usb_input_device_buttons[0], LV_STATE_DISABLED);
@@ -4478,15 +4645,16 @@ static void settings_usb_refresh(void)
 
     if (status.active && status.function == FT_USB_FUNCTION_AUDIO)
         lv_snprintf(text, sizeof(text), ft_preferences_text(
-                    "运行中 · %s\n输出 sound0：%lu Hz · %u bit · %u ch · %s\n"
+                    "运行中 · %s\n输出 %s：%lu Hz · %u bit · %u ch · %s\n"
                     "输入 mic0：%lu Hz · %u bit · %u ch · %s\n"
                     "格式同步：主机 %lu 次 / 本机 %lu 次",
-                    "Active · %s\nOutput sound0: %lu Hz · %u bit · %u ch · %s\n"
+                    "Active · %s\nOutput %s: %lu Hz · %u bit · %u ch · %s\n"
                     "Input mic0: %lu Hz · %u bit · %u ch · %s\n"
                     "Format sync: host %lu / device %lu"),
                     status.configured ? ft_preferences_text("已枚举", "enumerated") :
                     status.connected ? ft_preferences_text("已连接", "connected") :
                                        ft_preferences_text("等待电脑", "waiting for host"),
+                    ft_audio_get_output_device_name(),
                     (unsigned long)status.uac_output_sample_rate,
                     status.uac_output_sample_bits, status.uac_output_channels,
                     status.uac_output_streaming ?
@@ -5002,10 +5170,27 @@ static lv_obj_t *create_settings_usb_audio_page(lv_obj_t *parent)
     lv_obj_set_style_text_font(caption, ft_layout_font(14), LV_PART_MAIN);
     track_object(&s_usb_output_device_buttons[0],
                  create_flat_button(page,
-                    ft_preferences_text("板载扬声器 · sound0（默认）",
-                                        "Onboard speaker · sound0 (default)"),
-                    RT_NULL, RT_NULL));
+                    ft_preferences_text("板载扬声器 · sound0",
+                                        "Onboard speaker · sound0"),
+                    settings_usb_output_device_cb,
+                    (void *)(uintptr_t)FT_AUDIO_OUTPUT_ONBOARD));
     lv_obj_set_width(s_usb_output_device_buttons[0], lv_pct(100));
+#ifdef FEATHERTALK_USING_FPGA_AUDIO_BRIDGE
+    track_object(&s_usb_output_device_buttons[1],
+                 create_flat_button(page,
+                    ft_preferences_text("SPI 转 I2S 外部 DAC · sound1",
+                                        "SPI-to-I2S external DAC · sound1"),
+                    settings_usb_output_device_cb,
+                    (void *)(uintptr_t)FT_AUDIO_OUTPUT_FPGA_I2S));
+    lv_obj_set_width(s_usb_output_device_buttons[1], lv_pct(100));
+#endif
+    track_object(&s_usb_output_device_buttons[2],
+                 create_flat_button(page,
+                    ft_preferences_text("SoC SPI 转 I2S · sound2",
+                                        "SoC SPI-to-I2S · sound2"),
+                    settings_usb_output_device_cb,
+                    (void *)(uintptr_t)FT_AUDIO_OUTPUT_SMARTIO_I2S));
+    lv_obj_set_width(s_usb_output_device_buttons[2], lv_pct(100));
     settings_usb_create_format_controls(page, false);
 
     caption = lv_label_create(page);
@@ -5036,8 +5221,8 @@ static lv_obj_t *create_settings_usb_audio_page(lv_obj_t *parent)
     lv_obj_set_width(note, lv_pct(100));
     lv_label_set_long_mode(note, LV_LABEL_LONG_WRAP);
     lv_label_set_text(note, ft_preferences_text(
-        "UAC 输出可选 16/24/48/96 kHz、16/24 bit；USB Terminal 当前固定为双声道，单声道仅供本地 sound0 使用。mic0 驱动固定为 16 kHz、16 bit、双声道，因此输入格式会显示但不可修改。电脑更改 UAC 格式后，本页会自动同步。",
-        "UAC output supports 16/24/48/96 kHz and 16/24 bit. Its USB Terminal is currently stereo; mono remains available only to local sound0 clients. The mic0 driver is fixed at 16 kHz, 16 bit stereo, so input controls are visible but locked. Host-side UAC changes are mirrored here automatically."));
+        "UAC 输出可选 16/24/48/96 kHz、16 bit、双声道，并写入当前选择的 sound0 或 sound1；sound1 会转换为外部 DAC 的 96 kHz / 24-bit 格式。mic0 固定为 16 kHz、16 bit、双声道，因此输入格式只读。电脑更改 UAC 格式后，本页会自动同步。",
+        "UAC output supports 16/24/48/96 kHz, 16-bit stereo and writes to the selected sound0 or sound1. sound1 converts it to the external DAC's 96 kHz / 24-bit format. mic0 is fixed at 16 kHz, 16-bit stereo, so input controls are read-only. Host-side UAC changes are mirrored here automatically."));
     lv_obj_set_style_text_color(note, lv_color_hex(0xA8A8A8), LV_PART_MAIN);
     lv_obj_set_style_text_font(note, ft_layout_font(12), LV_PART_MAIN);
 
@@ -6345,6 +6530,8 @@ static void media_page_deleted_cb(lv_event_t *event)
     s_media_loop_label = RT_NULL;
     s_media_output_buttons[0] = RT_NULL;
     s_media_output_buttons[1] = RT_NULL;
+    s_media_output_buttons[2] = RT_NULL;
+    s_media_output_buttons[3] = RT_NULL;
     s_media_output_status = RT_NULL;
     for (i = 0U; i < FT_MEDIA_FLOW_CELL_COUNT; i++)
     {
@@ -6432,8 +6619,8 @@ static void media_monitor_cb(lv_timer_t *timer)
                         "蓝牙耳机没有接收音频，请检查连接后重试。",
                         "The Bluetooth headphones stopped receiving audio. Check the connection and retry.") :
                 status.last_error == -RT_EBUSY ?
-                    ft_preferences_text("扬声器正在被 USB Audio 使用。",
-                                        "The speaker is in use by USB Audio.") :
+                    ft_preferences_text("所选音频输出正被其他音频客户端使用。",
+                                        "The selected audio output is in use by another client.") :
                     ft_preferences_text("无法打开或解码这个 WAV / MP3 文件。",
                                         "Unable to open or decode this WAV / MP3 file."));
     }
@@ -6528,25 +6715,74 @@ static bool media_bt_output_peer(char *text, size_t text_size)
 static void media_output_refresh(void)
 {
     ft_player_output_t output = FT_PLAYER_OUTPUT_SPEAKER;
+    ft_audio_output_device_info_t fpga_info;
+    ft_audio_output_device_info_t smartio_info;
     char peer[64];
     char text[128];
     bool connected = media_bt_output_peer(peer, sizeof(peer));
+    /* Button order differs from the player output enum order. */
+    static const ft_player_output_t s_button_outputs[4] =
+    {
+        FT_PLAYER_OUTPUT_SPEAKER,
+        FT_PLAYER_OUTPUT_BT_A2DP,
+        FT_PLAYER_OUTPUT_FPGA_I2S,
+        FT_PLAYER_OUTPUT_SMARTIO_I2S
+    };
+
     (void)ft_player_get_output(&output);
-    for (int i = 0; i < 2; i++)
+    (void)ft_audio_get_output_device_info(FT_AUDIO_OUTPUT_FPGA_I2S,
+                                          &fpga_info);
+    (void)ft_audio_get_output_device_info(FT_AUDIO_OUTPUT_SMARTIO_I2S,
+                                          &smartio_info);
+    for (int i = 0; i < 4; i++)
         ft_state_button_apply(s_media_output_buttons[i],
-                              output == (ft_player_output_t)i ? 1 : 0);
+                              output == s_button_outputs[i] ? 1 : 0);
+    if (s_media_output_buttons[2] != RT_NULL &&
+        lv_obj_is_valid(s_media_output_buttons[2]))
+    {
+        if (fpga_info.ready)
+            lv_obj_remove_state(s_media_output_buttons[2], LV_STATE_DISABLED);
+        else
+            lv_obj_add_state(s_media_output_buttons[2], LV_STATE_DISABLED);
+    }
+    if (s_media_output_buttons[3] != RT_NULL &&
+        lv_obj_is_valid(s_media_output_buttons[3]))
+    {
+        if (smartio_info.ready)
+            lv_obj_remove_state(s_media_output_buttons[3], LV_STATE_DISABLED);
+        else
+            lv_obj_add_state(s_media_output_buttons[3], LV_STATE_DISABLED);
+    }
     if (s_media_output_status != RT_NULL &&
         lv_obj_is_valid(s_media_output_status))
     {
-        if (connected)
+        if (output == FT_PLAYER_OUTPUT_BT_A2DP)
+        {
+            if (connected)
+                lv_snprintf(text, sizeof(text), ft_preferences_text(
+                    "蓝牙耳机已连接：%s", "Bluetooth headphones connected: %s"),
+                    peer);
+            else
+                lv_snprintf(text, sizeof(text), "%s",
+                    ft_preferences_text(
+                        "蓝牙耳机未连接，请先在“设置 > 蓝牙”中扫描并连接。",
+                        "No Bluetooth headphones. Scan and connect in Settings > Bluetooth first."));
+        }
+        else if (output == FT_PLAYER_OUTPUT_FPGA_I2S)
             lv_snprintf(text, sizeof(text), ft_preferences_text(
-                "蓝牙耳机已连接：%s", "Bluetooth headphones connected: %s"),
-                peer);
+                "sound1 · 外部 DAC · 96 kHz / 24-bit / 双声道 · READY=%s",
+                "sound1 · External DAC · 96 kHz / 24-bit stereo · READY=%s"),
+                fpga_info.transport_ready ? "HIGH" : "LOW");
+        else if (output == FT_PLAYER_OUTPUT_SMARTIO_I2S)
+            lv_snprintf(text, sizeof(text), ft_preferences_text(
+                "sound2 · SoC SPI+Smart I/O · %s",
+                "sound2 · SoC SPI+Smart I/O · %s"),
+                smartio_info.transport_ready ?
+                    ft_preferences_text("就绪", "READY") :
+                    ft_preferences_text("未初始化", "not initialized"));
         else
             lv_snprintf(text, sizeof(text), "%s",
-                ft_preferences_text(
-                    "蓝牙耳机未连接，请先在“设置 > 蓝牙”中扫描并连接。",
-                    "No Bluetooth headphones. Scan and connect in Settings > Bluetooth first."));
+                        "sound0 · ES8388 + MD8002");
         if (strcmp(lv_label_get_text(s_media_output_status), text))
             lv_label_set_text(s_media_output_status, text);
     }
@@ -6574,6 +6810,11 @@ static void media_output_cb(lv_event_t *event)
                                 "The selected output could not be opened."));
         return;
     }
+    if (output != FT_PLAYER_OUTPUT_BT_A2DP)
+        (void)ft_preferences_sync_audio_output_device(
+            output == FT_PLAYER_OUTPUT_FPGA_I2S ? FT_AUDIO_OUTPUT_FPGA_I2S :
+            output == FT_PLAYER_OUTPUT_SMARTIO_I2S ?
+            FT_AUDIO_OUTPUT_SMARTIO_I2S : FT_AUDIO_OUTPUT_ONBOARD);
     media_output_refresh();
 }
 
@@ -6855,15 +7096,28 @@ static lv_obj_t *create_media_page(lv_obj_t *parent)
                     ft_preferences_text("板载扬声器", "Speaker"),
                     media_output_cb,
                     (void *)(uintptr_t)FT_PLAYER_OUTPUT_SPEAKER));
+    track_object(&s_media_output_buttons[3],
+                 create_state_button(row,
+                    ft_preferences_text("SoC I2S", "SoC I2S"),
+                    media_output_cb,
+                    (void *)(uintptr_t)FT_PLAYER_OUTPUT_SMARTIO_I2S));
+#ifdef FEATHERTALK_USING_FPGA_AUDIO_BRIDGE
+    track_object(&s_media_output_buttons[2],
+                 create_state_button(row,
+                    ft_preferences_text("外部 DAC", "FPGA DAC"),
+                    media_output_cb,
+                    (void *)(uintptr_t)FT_PLAYER_OUTPUT_FPGA_I2S));
+#endif
     track_object(&s_media_output_buttons[1],
                  create_state_button(row,
                     ft_preferences_text("蓝牙耳机", "Bluetooth"),
                     media_output_cb,
                     (void *)(uintptr_t)FT_PLAYER_OUTPUT_BT_A2DP));
-    lv_obj_set_width(s_media_output_buttons[0], 0);
-    lv_obj_set_width(s_media_output_buttons[1], 0);
-    lv_obj_set_flex_grow(s_media_output_buttons[0], 1);
-    lv_obj_set_flex_grow(s_media_output_buttons[1], 1);
+    for (i = 0U; i < 4U; i++)
+    {
+        lv_obj_set_width(s_media_output_buttons[i], 0);
+        lv_obj_set_flex_grow(s_media_output_buttons[i], 1);
+    }
     track_object(&s_media_output_status, lv_label_create(details));
     lv_obj_set_width(s_media_output_status, lv_pct(100));
     lv_label_set_long_mode(s_media_output_status, LV_LABEL_LONG_WRAP);
