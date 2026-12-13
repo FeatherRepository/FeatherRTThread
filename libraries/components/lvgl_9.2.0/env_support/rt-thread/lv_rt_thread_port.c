@@ -26,7 +26,9 @@
 #endif /* PKG_LVGL_THREAD_STACK_SIZE */
 
 #ifndef PKG_LVGL_THREAD_PRIO
-    #define PKG_LVGL_THREAD_PRIO (RT_THREAD_PRIORITY_MAX*2/3)
+    /* Keep UI above the MP3 player worker (13..14) so playback cannot starve
+     * rendering and input dispatch. */
+    #define PKG_LVGL_THREAD_PRIO 14U
 #endif /* PKG_LVGL_THREAD_PRIO */
 
 #ifndef PKG_LVGL_DISP_REFR_PERIOD

@@ -1455,6 +1455,115 @@ void ft_gallery_release_rendered_image(ft_gallery_rendered_image_t *rendered)
     rt_memset(rendered, 0, sizeof(*rendered));
 }
 
+/* Small LRU cache of scaled RGB565 thumbnails in HyperRAM.  Cover Flow asks
+ * for the same sidecar image twice per card (warped + flat) and revisits the
+ * same neighbours on every swipe, so caching the scaled bitmap avoids
+ * re-reading and re-decoding megapixel JPEGs on the LVGL thread. */
+#define FT_GALLERY_THUMB_CACHE_SLOTS 8U
+typedef struct
+{
+    char path[FT_STORAGE_PATH_MAX];
+    uint32_t max_w;
+    uint32_t max_h;
+    uint32_t source_w;
+    uint32_t source_h;
+    uint32_t non_black;
+    uint32_t checksum;
+    lv_draw_buf_t *buf;
+    uint32_t age;
+} ft_gallery_thumb_cache_t;
+
+static ft_gallery_thumb_cache_t s_thumb_cache[FT_GALLERY_THUMB_CACHE_SLOTS];
+static uint32_t s_thumb_cache_clock;
+
+static void gallery_ensure_draw_handlers(void)
+{
+    if (!s_gallery_draw_handlers_ready) {
+        s_gallery_draw_handlers = *lv_draw_buf_get_handlers();
+        s_gallery_draw_handlers.buf_malloc_cb = gallery_pixel_alloc;
+        s_gallery_draw_handlers.buf_free_cb = gallery_pixel_free;
+        s_gallery_draw_handlers.flush_cache_cb = gallery_flush_cache;
+        s_gallery_draw_handlers.invalidate_cache_cb = gallery_invalidate_cache;
+        s_gallery_draw_handlers_ready = true;
+    }
+}
+
+static bool gallery_thumb_cache_lookup(const char *path, uint32_t max_w,
+                                       uint32_t max_h,
+                                       ft_gallery_rendered_image_t *rendered)
+{
+    size_t i;
+    for (i = 0U; i < FT_GALLERY_THUMB_CACHE_SLOTS; i++)
+    {
+        ft_gallery_thumb_cache_t *slot = &s_thumb_cache[i];
+        size_t bytes;
+        if (slot->buf == RT_NULL || slot->max_w != max_w ||
+            slot->max_h != max_h || strcmp(slot->path, path) != 0)
+            continue;
+        gallery_ensure_draw_handlers();
+        rendered->draw_buf = lv_draw_buf_create_ex(&s_gallery_draw_handlers,
+            slot->buf->header.w, slot->buf->header.h,
+            LV_COLOR_FORMAT_RGB565, slot->buf->header.stride);
+        if (rendered->draw_buf == RT_NULL) return false;
+        bytes = (size_t)slot->buf->header.stride * slot->buf->header.h;
+        if (bytes > rendered->draw_buf->data_size)
+            bytes = rendered->draw_buf->data_size;
+        rt_memcpy(rendered->draw_buf->data, slot->buf->data, bytes);
+        lv_draw_buf_flush_cache(rendered->draw_buf, RT_NULL);
+        rendered->source_width = slot->source_w;
+        rendered->source_height = slot->source_h;
+        rendered->non_black_pixels = slot->non_black;
+        rendered->checksum = slot->checksum;
+        slot->age = ++s_thumb_cache_clock;
+        return true;
+    }
+    return false;
+}
+
+static void gallery_thumb_cache_store(const char *path, uint32_t max_w,
+                                      uint32_t max_h,
+                                      const ft_gallery_rendered_image_t *image)
+{
+    ft_gallery_thumb_cache_t *slot = &s_thumb_cache[0];
+    size_t i;
+    size_t bytes;
+    for (i = 0U; i < FT_GALLERY_THUMB_CACHE_SLOTS; i++)
+    {
+        if (s_thumb_cache[i].buf == RT_NULL ||
+            (s_thumb_cache[i].max_w == max_w &&
+             s_thumb_cache[i].max_h == max_h &&
+             strcmp(s_thumb_cache[i].path, path) == 0))
+        {
+            slot = &s_thumb_cache[i];
+            break;
+        }
+        if (s_thumb_cache[i].age < slot->age) slot = &s_thumb_cache[i];
+    }
+    if (slot->buf == RT_NULL ||
+        slot->buf->header.w != image->draw_buf->header.w ||
+        slot->buf->header.h != image->draw_buf->header.h)
+    {
+        if (slot->buf != RT_NULL) lv_draw_buf_destroy(slot->buf);
+        slot->buf = lv_draw_buf_create_ex(&s_gallery_draw_handlers,
+            image->draw_buf->header.w, image->draw_buf->header.h,
+            LV_COLOR_FORMAT_RGB565, image->draw_buf->header.stride);
+        if (slot->buf == RT_NULL) return;
+    }
+    bytes = (size_t)image->draw_buf->header.stride * image->draw_buf->header.h;
+    if (bytes > slot->buf->data_size) bytes = slot->buf->data_size;
+    rt_memcpy(slot->buf->data, image->draw_buf->data, bytes);
+    lv_draw_buf_flush_cache(slot->buf, RT_NULL);
+    rt_strncpy(slot->path, path, sizeof(slot->path) - 1U);
+    slot->path[sizeof(slot->path) - 1U] = '\0';
+    slot->max_w = max_w;
+    slot->max_h = max_h;
+    slot->source_w = image->source_width;
+    slot->source_h = image->source_height;
+    slot->non_black = image->non_black_pixels;
+    slot->checksum = image->checksum;
+    slot->age = ++s_thumb_cache_clock;
+}
+
 bool ft_gallery_render_image_path(const char *native_path,
                                   uint32_t maximum_width,
                                   uint32_t maximum_height,
@@ -1492,6 +1601,9 @@ bool ft_gallery_render_image_path(const char *native_path,
     if (!gallery_managed_file_source(native_path, &source) ||
         !gallery_source_available(source))
         return false;
+    if (gallery_thumb_cache_lookup(native_path, maximum_width, maximum_height,
+                                   rendered))
+        return true;
     format = gallery_image_format(native_path);
     byte_limit = format == FT_GALLERY_IMAGE_PNG ?
                  FT_GALLERY_PNG_MAX_BYTES : FT_GALLERY_LARGE_MAX_BYTES;
@@ -1521,14 +1633,7 @@ bool ft_gallery_render_image_path(const char *native_path,
     if (output_width == 0U) output_width = 1U;
     if (output_height == 0U) output_height = 1U;
 
-    if (!s_gallery_draw_handlers_ready) {
-        s_gallery_draw_handlers = *lv_draw_buf_get_handlers();
-        s_gallery_draw_handlers.buf_malloc_cb = gallery_pixel_alloc;
-        s_gallery_draw_handlers.buf_free_cb = gallery_pixel_free;
-        s_gallery_draw_handlers.flush_cache_cb = gallery_flush_cache;
-        s_gallery_draw_handlers.invalidate_cache_cb = gallery_invalidate_cache;
-        s_gallery_draw_handlers_ready = true;
-    }
+    gallery_ensure_draw_handlers();
     result.draw_buf = lv_draw_buf_create_ex(&s_gallery_draw_handlers, output_width, output_height,
                                          LV_COLOR_FORMAT_RGB565,
                                          LV_STRIDE_AUTO);
@@ -1601,6 +1706,7 @@ finish:
         ft_gallery_release_rendered_image(&result);
         return false;
     }
+    gallery_thumb_cache_store(native_path, maximum_width, maximum_height, &result);
     *rendered = result;
     return true;
 }
@@ -1610,14 +1716,16 @@ static uint16_t gallery_sample_rgb565(const lv_draw_buf_t *source,
 {
     uint32_t x0;
     uint32_t y0;
-    float fx;
-    float fy;
+    uint32_t fx;
+    uint32_t fy;
+    uint32_t inv_fx;
+    uint32_t inv_fy;
     const uint16_t *row0;
     const uint16_t *row1;
-    uint16_t c00;
-    uint16_t c10;
-    uint16_t c01;
-    uint16_t c11;
+    uint32_t c00;
+    uint32_t c10;
+    uint32_t c01;
+    uint32_t c11;
     uint32_t red;
     uint32_t green;
     uint32_t blue;
@@ -1626,22 +1734,26 @@ static uint16_t gallery_sample_rgb565(const lv_draw_buf_t *source,
         y >= (float)(source->header.h - 1U)) return 0U;
     x0 = (uint32_t)x;
     y0 = (uint32_t)y;
-    fx = x - (float)x0;
-    fy = y - (float)y0;
+    /* Fixed-point bilinear weights (Q8): avoids heavy per-pixel float math
+     * on the LVGL thread while keeping identical visual quality. */
+    fx = (uint32_t)((x - (float)x0) * 256.0f);
+    fy = (uint32_t)((y - (float)y0) * 256.0f);
+    if (fx > 255U) fx = 255U;
+    if (fy > 255U) fy = 255U;
+    inv_fx = 256U - fx;
+    inv_fy = 256U - fy;
     row0 = (const uint16_t *)(source->data + (size_t)y0 * source->header.stride);
     row1 = (const uint16_t *)(source->data + (size_t)(y0 + 1U) * source->header.stride);
     c00 = row0[x0];
     c10 = row0[x0 + 1U];
     c01 = row1[x0];
     c11 = row1[x0 + 1U];
-    red = (uint32_t)(((c00 >> 11) * (1.0f - fx) + (c10 >> 11) * fx) * (1.0f - fy) +
-                     ((c01 >> 11) * (1.0f - fx) + (c11 >> 11) * fx) * fy);
-    green = (uint32_t)((((c00 >> 5) & 0x3FU) * (1.0f - fx) +
-                       ((c10 >> 5) & 0x3FU) * fx) * (1.0f - fy) +
-                      (((c01 >> 5) & 0x3FU) * (1.0f - fx) +
-                       ((c11 >> 5) & 0x3FU) * fx) * fy);
-    blue = (uint32_t)(((c00 & 0x1FU) * (1.0f - fx) + (c10 & 0x1FU) * fx) * (1.0f - fy) +
-                      ((c01 & 0x1FU) * (1.0f - fx) + (c11 & 0x1FU) * fx) * fy);
+    red = (((c00 >> 11) * inv_fx + (c10 >> 11) * fx) * inv_fy +
+           ((c01 >> 11) * inv_fx + (c11 >> 11) * fx) * fy) >> 16;
+    green = (((((c00 >> 5) & 0x3FU) * inv_fx + ((c10 >> 5) & 0x3FU) * fx) * inv_fy +
+              (((c01 >> 5) & 0x3FU) * inv_fx + ((c11 >> 5) & 0x3FU) * fx) * fy) >> 16);
+    blue = (((c00 & 0x1FU) * inv_fx + (c10 & 0x1FU) * fx) * inv_fy +
+            ((c01 & 0x1FU) * inv_fx + (c11 & 0x1FU) * fx) * fy) >> 16;
     return (uint16_t)((red << 11) | (green << 5) | blue);
 }
 

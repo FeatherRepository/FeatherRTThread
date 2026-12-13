@@ -26,7 +26,9 @@ lv_indev_t *indev_touchpad;
 #define TOUCH_PHYS_VER_RES ((int32_t)BSP_LCD_PHYSICAL_VER_RES)
 #define TOUCH_SAMPLE_PERIOD_MS  20U
 #define TOUCH_THREAD_STACK_SIZE 2048U
-#define TOUCH_THREAD_PRIORITY   ((RT_THREAD_PRIORITY_MAX * 2U / 3U) + 1U)
+/* Higher priority than the MP3 player worker (13) so touch sampling keeps
+ * its 20 ms cadence while audio is decoding. */
+#define TOUCH_THREAD_PRIORITY   12U
 
 typedef struct
 {
