@@ -63,4 +63,7 @@ uint32_t ft_usb_uac_output_read(uint8_t *data, uint32_t capacity);
 /* M5: BT Source 激活时本地播放让位 (不再上 sound0, 防双消费同一 ring) */
 void ft_usb_uac_set_bt_tap(rt_bool_t active);
 
+/* 本地播放器接管输出: 关闭 UAC 输出流并释放 owner, 保留 USB 枚举 */
+void ft_usb_uac_yield_output(void);
+
 #endif /* FEATHERTALK_USB_UAC_H */

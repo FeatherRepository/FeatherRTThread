@@ -7,6 +7,7 @@
 #include <drivers/audio.h>
 #include "feathertalk_audio.h"
 #include "feathertalk_usb_uac.h"
+#include "feathertalk_player.h"
 #include "usbd_core.h"
 #include "usbd_audio.h"
 
@@ -204,6 +205,8 @@ static volatile uint32_t s_out_ring_used;
 static volatile uint8_t s_out_buffer_index;
 static volatile bool s_in_endpoint_busy;
 static volatile bool s_output_device_open;
+static volatile rt_tick_t s_uac_yield_until_tick;
+static bool s_prev_output_streaming;
 static struct rt_event s_uac_event;
 static bool s_primitives_ready;
 static rt_thread_t s_output_thread;
@@ -236,6 +239,15 @@ static volatile rt_bool_t s_bt_tap_active;          /* M5: BT Source 持有音�
 void ft_usb_uac_set_bt_tap(rt_bool_t active)
 {
     s_bt_tap_active = active;
+}
+
+void ft_usb_uac_yield_output(void)
+{
+    /* Hold UAC off the output device for 1.5 s so the local player worker
+     * has time to open the stream and claim ownership without a race. */
+    s_uac_yield_until_tick = rt_tick_get() + rt_tick_from_millisecond(1500U);
+    if (s_primitives_ready)
+        (void)rt_event_send(&s_uac_event, FT_UAC_EVENT_OUTPUT_DATA);
 }
 static rt_thread_t s_input_thread;
 static ft_usb_uac_status_t s_status;
@@ -782,6 +794,9 @@ static void output_worker(void *parameter)
                                              0U : s_output_volume);
             applied_control_generation = s_output_control_generation;
         }
+        if (!s_status.active || !s_status.output_streaming)
+            s_prev_output_streaming = false;
+
         if (!s_status.active || !s_status.output_streaming || s_bt_tap_active)
         {
             /* BT Source 模式抢音源 (A3 §2): 本地播放让位, 放 claim + 关 sound0,
@@ -794,6 +809,55 @@ static void output_worker(void *parameter)
                 s_output_device_open = false;
             }
             ft_audio_release_output(FT_AUDIO_OUTPUT_OWNER_USB_UAC);
+            continue;
+        }
+
+        /* UAC 接管规则(须先于让位判断执行):
+         * 1) 本地播放器处于 PAUSED(用户已暂停) 时, PC 送流即接管;
+         * 2) 本地播放器 PLAYING 时, 仅当 PC 新开一路播放(Alt 0->1 上升沿)
+         *    才接管, 避免后台常驻流打断板载播放。 */
+        {
+            bool rising_edge = s_status.output_streaming &&
+                               !s_prev_output_streaming;
+            ft_player_status_t player_status;
+            bool player_paused = false;
+            s_prev_output_streaming = s_status.output_streaming;
+            if (ft_audio_get_output_owner() == FT_AUDIO_OUTPUT_OWNER_LOCAL_PLAYER &&
+                ft_player_get_status(&player_status) == RT_EOK)
+            {
+                player_paused = player_status.state == FT_PLAYER_PAUSED;
+            }
+            if (ft_audio_get_output_owner() == FT_AUDIO_OUTPUT_OWNER_LOCAL_PLAYER &&
+                (rising_edge || player_paused))
+            {
+                uint32_t wait_ms;
+                (void)ft_player_stop();
+                for (wait_ms = 0U; wait_ms < 300U &&
+                     ft_audio_get_output_owner() == FT_AUDIO_OUTPUT_OWNER_LOCAL_PLAYER;
+                     wait_ms += 5U)
+                {
+                    rt_thread_mdelay(5U);
+                }
+                s_uac_yield_until_tick = 0;
+                rt_kprintf("usb-uac: preempted local player (%s) for host playback\n",
+                           rising_edge ? "new stream" : "paused");
+            }
+        }
+
+        /* 本地播放器请求接管: 在冷却期内(或本地播放器仍占用时)关闭 UAC
+         * 输出设备并释放 owner, 丢弃积压数据, 不重新 claim。 */
+        if ((int32_t)(s_uac_yield_until_tick - rt_tick_get()) > 0 ||
+            ft_audio_get_output_owner() == FT_AUDIO_OUTPUT_OWNER_LOCAL_PLAYER)
+        {
+            if (device != RT_NULL)
+            {
+                (void)rt_device_close(device);
+                device = RT_NULL;
+                s_output_device_open = false;
+            }
+            ft_audio_release_output(FT_AUDIO_OUTPUT_OWNER_USB_UAC);
+            output_ring_reset();
+            s_status.last_error = RT_EOK;
             continue;
         }
         {
@@ -888,7 +952,9 @@ static void output_worker(void *parameter)
                s_status.output_streaming &&
                s_status.active &&
                applied_generation == s_requested_generation &&
-               !s_bt_tap_active)
+               !s_bt_tap_active &&
+               (int32_t)(s_uac_yield_until_tick - rt_tick_get()) <= 0 &&
+               ft_audio_get_output_owner() != FT_AUDIO_OUTPUT_OWNER_LOCAL_PLAYER)
         {
             /* 门控 8192 + 主机速率高于消费速率时 ring 长期在门控之上:
              * 本循环若只看水位会活锁, 外层的格式换代 / BT tap 让位逻辑

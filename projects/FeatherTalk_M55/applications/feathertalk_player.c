@@ -6,6 +6,7 @@
 #include "feathertalk_audio.h"
 #include "feathertalk_player.h"
 #include "feathertalk_storage.h"
+#include "feathertalk_usb_uac.h"
 #include "bt_audio/bt_source_route.h"
 
 #if defined(RT_USING_AUDIO) && defined(RT_USING_DFS)
@@ -1108,6 +1109,18 @@ static int player_request(ft_player_command_t command, size_t index)
 
 int ft_player_play(size_t index)
 {
+    /* 本地播放器启动时, 若 UAC 正占着输出设备, 让 UAC 让位后再申请。 */
+    if (ft_audio_get_output_owner() == FT_AUDIO_OUTPUT_OWNER_USB_UAC)
+    {
+        uint32_t wait_ms;
+        ft_usb_uac_yield_output();
+        for (wait_ms = 0U; wait_ms < 400U &&
+             ft_audio_get_output_owner() == FT_AUDIO_OUTPUT_OWNER_USB_UAC;
+             wait_ms += 5U)
+        {
+            rt_thread_mdelay(5U);
+        }
+    }
     return player_request(FT_PLAYER_COMMAND_PLAY, index);
 }
 
