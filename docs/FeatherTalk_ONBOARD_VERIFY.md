@@ -669,17 +669,23 @@ samples it. The 16-bit sample occupies the upper half of each 32-bit slot.
 Status: **working**. Music played on the PC through the board's UAC2 device is
 audible on headphones connected to an external I2S codec wired to CN5.
 
-### 10.1 Default configuration
+### 10.1 Default configuration and switching outputs
 
-With `FEATHERTALK_USING_SMARTIO_I2S` enabled (`rtconfig.h`), no shell commands
-are needed after a reboot:
+With `FEATHERTALK_USING_SMARTIO_I2S` enabled (`rtconfig.h`):
 
-* the local audio output defaults to **`sound2`** (`s_output_device` and the
-  UI preference defaults both select `FT_AUDIO_OUTPUT_SMARTIO_I2S`);
+* the local audio output defaults to the **onboard codec (`sound0`, ES8388 +
+  MD8002 speaker)** (`s_output_device` and the UI preference defaults both
+  select `FT_AUDIO_OUTPUT_ONBOARD`);
 * the USB device stack **autostarts as a UAC2 audio device**
-  (`ft_usb_uac_autostart` in `feathertalk_usb.c`);
-* `feather_audio_output <dev>` now also persists the choice into the UI
-  preference store so a manual switch survives reboot.
+  (`ft_usb_uac_autostart` in `feathertalk_usb.c`), so PC audio plays through
+  the onboard speaker by default;
+* to route UAC audio to the external codec on CN5, tap **SoC I2S** in the
+  Media playback output row (or run `feather_audio_output sound2` in the
+  shell). The selection is persisted in the UI preference store
+  (`ft_preferences_sync_audio_output_device`) and survives reboot; tap
+  **Speaker** (or `feather_audio_output sound0`) to switch back;
+* switching outputs while the UAC worker owns the output device returns
+  busy - pause/stop playback before switching.
 
 ### 10.2 External codec wiring (CN5 40-pin header)
 

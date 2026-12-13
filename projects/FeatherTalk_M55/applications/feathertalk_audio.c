@@ -29,12 +29,8 @@ static const uint8_t s_output_sample_bits[] = {16U, 24U};
 static const uint8_t s_output_channels[] = {1U, 2U};
 static volatile ft_audio_output_owner_t s_output_owner =
     FT_AUDIO_OUTPUT_OWNER_NONE;
-#ifdef FEATHERTALK_USING_SMARTIO_I2S
-/* The external I2S codec on sound2 is the default output for UAC playback. */
-static ft_audio_output_device_t s_output_device = FT_AUDIO_OUTPUT_SMARTIO_I2S;
-#else
+/* Onboard ES8388 (sound0) stays the default; sound2 is selected in Settings. */
 static ft_audio_output_device_t s_output_device = FT_AUDIO_OUTPUT_ONBOARD;
-#endif
 static uint8_t s_output_volume = 70U;
 /*
  * The stream format that was last requested. A device keeps its own format,

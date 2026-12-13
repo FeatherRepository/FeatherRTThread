@@ -34,11 +34,7 @@ static void preferences_defaults(ft_ui_preferences_t *preferences)
     preferences->audio_output_sample_rate = FT_DEFAULT_AUDIO_OUTPUT_SAMPLE_RATE;
     preferences->audio_output_sample_bits = FT_DEFAULT_AUDIO_OUTPUT_SAMPLE_BITS;
     preferences->audio_output_channels = FT_DEFAULT_AUDIO_OUTPUT_CHANNELS;
-#ifdef FEATHERTALK_USING_SMARTIO_I2S
-    preferences->audio_output_device = FT_AUDIO_OUTPUT_SMARTIO_I2S;
-#else
     preferences->audio_output_device = FT_AUDIO_OUTPUT_ONBOARD;
-#endif
     preferences->revision = 1U;
 }
 
