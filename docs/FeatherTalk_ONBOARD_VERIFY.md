@@ -657,13 +657,80 @@ MCLK: period median=4.00  samples  duty=50.0%   -> 12.288 MHz (256 x Fs)
 The 115200 debug console, the CM33<->CM55 IPC (`err=0`) and USB audio
 (`UAC-PCM out rms 57.3%`) all continue to work.
 
-### 9.7 What is still open
+### 9.7 I2S slot timing check
+
+With a 48 kHz stereo test stream, the 50 MS/s capture confirms standard
+Philips I2S timing: WS changes on the BCLK falling edge, and SDO is stable
+80 ns (half a bit clock) before the BCLK rising edge where a slave codec
+samples it. The 16-bit sample occupies the upper half of each 32-bit slot.
+
+## 10. End-to-end UAC -> Smart I/O I2S playback on an external codec (verified)
+
+Status: **working**. Music played on the PC through the board's UAC2 device is
+audible on headphones connected to an external I2S codec wired to CN5.
+
+### 10.1 Default configuration
+
+With `FEATHERTALK_USING_SMARTIO_I2S` enabled (`rtconfig.h`), no shell commands
+are needed after a reboot:
+
+* the local audio output defaults to **`sound2`** (`s_output_device` and the
+  UI preference defaults both select `FT_AUDIO_OUTPUT_SMARTIO_I2S`);
+* the USB device stack **autostarts as a UAC2 audio device**
+  (`ft_usb_uac_autostart` in `feathertalk_usb.c`);
+* `feather_audio_output <dev>` now also persists the choice into the UI
+  preference store so a manual switch survives reboot.
+
+### 10.2 External codec wiring (CN5 40-pin header)
+
+Wire by **physical pin number** (the board's silkscreen GPIO numbers do not
+match the nets). CN5 I/O is 3.3 V via the TXS0108E level shifter:
+
+| Signal | CN5 pin | SoC pad | Level / rate | Codec pin |
+|---|---:|---|---|---|
+| BCLK | **13** | P11.5 | 3.072 MHz | BCK / SCLK |
+| WS (LRCK) | **11** | P11.3 | 48.000 kHz | LRCK / WS |
+| SDO (data) | **7** | P11.1 | 32-bit slots, 16-bit MSB-aligned | DIN / SD |
+| MCLK | **18** | P10.5 | **12.288 MHz (256 x Fs)** | MCLK / SCKI |
+| GND | 6 / 9 / 14 / 20 | - | 0 V | GND |
+| 3.3 V (optional) | 1 / 17 | - | 3.3 V | VCC / 3V3 |
+
+The codec must be an **I2S slave** with **32-bit slots** and 256 x Fs MCLK.
+Keep jumpers short (TXS0108E drive is weak); series 22-33 ohm resistors near
+the codec are recommended on MCLK/BCLK. Note that CN5 pin 38 is the same pad
+as pin 18 (P10.5).
+
+### 10.3 Verified runtime state
+
+`
+local output: sound2 (onboard=sound0, fpga=sound1, smartio=sound2)
+USB role=device function=audio active=1 connected=1 configured=1 error=0
+smartio-i2s: ready, 48000 Hz, frames=955390, words=3821560,
+             dropped=0, timeouts=0, underruns=0, err=0
+sio: hfclk=49152000 Hz  HF10 mux=1 div=0 sel_reg=0x80000001
+sio: assigned sio=768 scb6=768  peri clock 12288000 Hz  mclk 12288000 Hz
+`
+
+### 10.4 Rebuild / reflash checklist
+
+1. Regenerate configuration if `design.modus` changed:
+   `tools/device-configurator/generate-config.ps1` (needs ModusToolbox 3.9
+   tools + `official-resources/sdk/device-db` + DSL 1.6.0.1310).
+2. Rebuild **both** cores (`FeatherTalk_M33` and `FeatherTalk_M55`) - they
+   share the same `GeneratedSource`.
+3. Flash **both** images with `tools/freather/flash-feathertalk.ps1` (or run
+   `flash-demo.ps1` for `FeatherTalk_M55\rtthread.hex` followed by
+   `flash-demo.ps1 -Project FeatherTalk_M33` with
+   `FeatherTalk_M33\build\rtthread.hex`). Flashing only the M55 image leaves
+   the old CM33 clock setup in flash.
+
+### 10.5 What is still open
 
 1. **44.1 kHz family rates.** Would need a second audio PLL setting
    (e.g. 45.1584 MHz on a spare PLL) or runtime PLL reconfiguration.
-2. **Stereo slot / codec check.** Verify left/right slot mapping against the
-   target codec with a real audio file (the ramp test drives left = ramp,
-   right = 0).
+2. **USB OS timer rate.** On the 49.152 MHz root the emUSB timer tick is
+   ~2.03 ms instead of 2.00 ms (harmless for USB; can be made exact by
+   adjusting the timer period if `usbCounter` exposes it).
 
 
 
